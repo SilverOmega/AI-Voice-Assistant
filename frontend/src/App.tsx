@@ -3,6 +3,7 @@ import { KIND_LABELS } from "./components/ActionCard";
 import { Composer } from "./components/Composer";
 import { ChartIcon, EraserIcon, PopOutIcon, SparkleIcon, UserIcon, WaveIcon, XIcon } from "./components/icons";
 import { MessageList } from "./components/MessageList";
+import { PluginsScreen } from "./components/PluginsScreen";
 import { NotificationBell } from "./components/NotificationBell";
 import { RatesDashboard } from "./components/RatesDashboard";
 import { SettingsDialog } from "./components/SettingsDialog";
@@ -128,6 +129,7 @@ export default function App({ auth, onSignedOut }: Props) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [ratesOpen, setRatesOpen] = useState(false);
+  const [pluginsOpen, setPluginsOpen] = useState(false);
   const [pet, setPet] = usePet();
   const [voicePanel, setVoicePanel] = useState(() => {
     try {
@@ -226,14 +228,23 @@ export default function App({ auth, onSignedOut }: Props) {
           chat.selectSession(id);
           setSidebarOpen(false);
           setSettingsOpen(false);
+          setPluginsOpen(false);
         }}
         onNew={() => {
           chat.newSession();
           setSidebarOpen(false);
           setSettingsOpen(false);
+          setPluginsOpen(false);
         }}
         onPlan={(plan) => {
           chat.startPlan(plan);
+          setSidebarOpen(false);
+          setSettingsOpen(false);
+          setPluginsOpen(false);
+        }}
+        pluginsOpen={pluginsOpen}
+        onPlugins={() => {
+          setPluginsOpen(true);
           setSidebarOpen(false);
           setSettingsOpen(false);
         }}
@@ -388,6 +399,16 @@ export default function App({ auth, onSignedOut }: Props) {
             }
           />
         </main>
+
+        <PluginsScreen
+          open={pluginsOpen}
+          onClose={() => setPluginsOpen(false)}
+          busy={chat.streaming || chat.drafting}
+          onTry={({ prompt, search, agents: helpers }) => {
+            chat.startChat(prompt, undefined, { search, agents: helpers });
+            setPluginsOpen(false);
+          }}
+        />
       </div>
 
       <Toasts toasts={toasts} onDismiss={dismissToast} />

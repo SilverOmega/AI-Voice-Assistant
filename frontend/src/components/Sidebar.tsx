@@ -4,7 +4,7 @@ import { api } from "../lib/api";
 import { formatWhen } from "../lib/notify";
 import { PLAN_TEMPLATES, type PlanTemplate } from "../lib/plans";
 import type { CalendarEvent, Session } from "../lib/types";
-import { ChevronDownIcon, DownloadIcon, GearIcon, PencilIcon, PlusIcon, TrashIcon, XIcon } from "./icons";
+import { ChevronDownIcon, DownloadIcon, GearIcon, PencilIcon, PlusIcon, PuzzleIcon, TrashIcon, XIcon } from "./icons";
 
 interface Props {
   sessions: Session[];
@@ -15,6 +15,9 @@ interface Props {
   onSelect: (id: string) => void;
   onNew: () => void;
   onPlan: (plan: PlanTemplate) => void;
+  onPlugins: () => void;
+  /** The Plugins screen is open. */
+  pluginsOpen: boolean;
   /** A reply is streaming; a plan can't start until it ends. */
   busy: boolean;
   /** Sessions with a drafted task waiting for review. */
@@ -56,6 +59,17 @@ export function Sidebar(props: Props) {
             <PlusIcon width={16} height={16} /> New chat
           </button>
           <PlanMenu onPick={props.onPlan} busy={props.busy} />
+          <button
+            onClick={props.onPlugins}
+            aria-pressed={props.pluginsOpen}
+            className={`mt-2 flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${
+              props.pluginsOpen
+                ? "border-indigo-300 bg-indigo-100 dark:border-indigo-500/40 dark:bg-indigo-500/20"
+                : "border-slate-300 hover:bg-white dark:border-slate-700 dark:hover:bg-slate-800"
+            }`}
+          >
+            <PuzzleIcon width={16} height={16} /> Plugins
+          </button>
         </div>
         <nav className="mt-3 flex-1 space-y-0.5 overflow-y-auto px-2 pb-4" aria-label="Conversations">
           {sessions.length === 0 && (
