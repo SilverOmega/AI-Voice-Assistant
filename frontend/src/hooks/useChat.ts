@@ -29,6 +29,12 @@ interface Options {
   agents?: boolean;
 }
 
+/** Turn web search or the helpers on for one message, whatever the device's switches say. */
+export interface SendOverrides {
+  search?: boolean;
+  agents?: boolean;
+}
+
 /** Sessions, the active conversation, text + voice message streaming, and task drafts. */
 export function useChat({ onActionChange, language = "", search = false, agents = false }: Options = {}) {
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -122,7 +128,13 @@ export function useChat({ onActionChange, language = "", search = false, agents 
     });
 
   const send = useCallback(
-    async (text: string, images: PreparedImage[] = [], files: UploadedFile[] = [], newSessionTitle?: string) => {
+    async (
+      text: string,
+      images: PreparedImage[] = [],
+      files: UploadedFile[] = [],
+      newSessionTitle?: string,
+      overrides: SendOverrides = {},
+    ) => {
       const content = text.trim();
       if ((!content && images.length === 0 && files.length === 0) || streaming) return;
       setError(null);
@@ -167,8 +179,8 @@ export function useChat({ onActionChange, language = "", search = false, agents 
             images: images.map((i) => ({ media_type: i.mediaType, data: i.data })),
             files: files.map((f) => f.id),
             language: languageRef.current,
-            search: searchRef.current,
-            agents: agentsRef.current,
+            search: overrides.search || searchRef.current,
+            agents: overrides.agents || agentsRef.current,
             now: localNow(),
           },
         );
@@ -279,13 +291,19 @@ export function useChat({ onActionChange, language = "", search = false, agents 
   }, []);
 
   /** Opens a new chat named after the plan and asks the assistant to help build it. */
-  const startPlan = useCallback(
-    (plan: PlanTemplate) => {
+  /** A new chat that opens with `prompt` (a plan, or an example from the Plugins screen). */
+  const startChat = useCallback(
+    (prompt: string, title?: string, overrides?: SendOverrides) => {
       if (streaming) return;
       selectSession(null);
-      void send(plan.prompt, [], [], `Plan: ${plan.title}`);
+      void send(prompt, [], [], title, overrides);
     },
     [streaming, selectSession, send],
+  );
+
+  const startPlan = useCallback(
+    (plan: PlanTemplate) => startChat(plan.prompt, `Plan: ${plan.title}`),
+    [startChat],
   );
 
   // ---- voice turn events (from the voice service) ---------------------------
@@ -335,6 +353,7 @@ export function useChat({ onActionChange, language = "", search = false, agents 
     send,
     stop,
     startPlan,
+    startChat,
     draftTask,
     runCode,
     approveAction,
