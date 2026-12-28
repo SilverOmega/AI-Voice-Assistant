@@ -132,6 +132,25 @@ def test_cmd_shims_are_not_run_through_cmd(tmp_path, monkeypatch):
     script.write_text("")
     monkeypatch.setattr(cli.shutil, "which", lambda name: "/usr/bin/node" if name == "node" else None)
     assert cli.find_cli(str(shim)) == ["/usr/bin/node", str(script)]
+    # Newer npm packages ship a native program instead of cli.js; prefer it.
+    native = script.parent / "bin" / ("claude.exe" if sys.platform == "win32" else "claude")
+    native.parent.mkdir()
+    native.write_text("")
+    assert cli.find_cli(str(shim)) == [str(native)]
+
+
+def test_unusable_shim_on_path_falls_back_to_native_copy(tmp_path, monkeypatch):
+    shim = tmp_path / "npm" / "claude.cmd"
+    shim.parent.mkdir()
+    shim.write_text("@echo off")
+    monkeypatch.setattr(cli.shutil, "which", lambda name: str(shim) if name == "claude" else None)
+    monkeypatch.setattr(cli.Path, "home", classmethod(lambda cls: tmp_path))
+    with pytest.raises(cli.CliUnavailable, match=r"\.cmd"):
+        cli.find_cli()
+    local = tmp_path / ".local" / "bin" / ("claude.exe" if sys.platform == "win32" else "claude")
+    local.parent.mkdir(parents=True)
+    local.write_text("")
+    assert cli.find_cli() == [str(local)]
 
 
 async def test_http_stream_and_token():
