@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import type { Rates } from "../lib/types";
+import { t } from "../lib/i18n";
 
 /**
  * Exchange rates and gold prices for the Rates dashboard. Nothing is fetched in the background:
@@ -22,7 +23,7 @@ export function useRates(active: boolean) {
       setRates(next);
       setError(null);
     } catch {
-      if (id === latest.current) setError("Couldn't load the rates. Check that the chat service is running.");
+      if (id === latest.current) setError(t("Couldn't load the rates. Check that the chat service is running."));
     } finally {
       if (id === latest.current) setLoading(false);
     }

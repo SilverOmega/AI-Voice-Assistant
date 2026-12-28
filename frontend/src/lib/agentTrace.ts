@@ -1,3 +1,4 @@
+import { t, tk } from "./i18n";
 import type { AgentStatus, AgentStepTrace, AgentTrace, ToolTrace } from "./types";
 
 /** `plan` event: the helpers the lead assistant picked, in order. */
@@ -64,11 +65,18 @@ export function applyTool(trace: AgentTrace | null | undefined, e: ToolEvent): A
   });
 }
 
-/** "Researcher, Coder · 4 tool uses" */
+// The helpers' names come from the chat service (agents/specialists.py) and show translated.
+tk("Researcher");
+tk("Code researcher");
+tk("Document reader");
+tk("Task planner");
+tk("Coder");
+
+/** "Researcher, Coder · 4 tool uses", in the app's language. */
 export function traceSummary(trace: AgentTrace): string {
-  const names = [...new Set(trace.steps.map((s) => s.title))];
+  const names = [...new Set(trace.steps.map((s) => t(s.title)))];
   const uses = trace.steps.reduce((n, s) => n + s.tools.length, 0);
-  const tools = uses ? ` · ${uses} tool use${uses === 1 ? "" : "s"}` : "";
+  const tools = uses ? ` · ${t(uses === 1 ? "{count} tool use" : "{count} tool uses", { count: uses })}` : "";
   return `${names.join(", ")}${tools}`;
 }
 
@@ -78,30 +86,31 @@ export function activeStep(trace: AgentTrace): AgentStepTrace | undefined {
 }
 
 const TOOL_LABELS: Record<string, string> = {
-  web_search: "Searched the web",
-  fetch_page: "Read a web page",
-  find_repository: "Found the repository",
-  list_commits: "Listed commits",
-  show_commit: "Read a commit",
-  list_repo_files: "Listed repository files",
-  read_repo_file: "Read a repository file",
-  list_documents: "Listed documents",
-  read_document: "Read a document",
-  translate: "Translated",
-  list_events: "Checked the schedule",
-  list_actions: "Checked earlier tasks",
-  get_action_result: "Checked a task's result",
-  propose_email: "Drafted an email",
-  propose_event: "Drafted an event",
-  propose_document: "Drafted a document",
-  propose_workflow: "Drafted a workflow run",
-  list_project_files: "Listed project files",
-  read_project_file: "Read a project file",
-  search_project: "Searched the project",
-  propose_file_edit: "Proposed a file change",
-  propose_code_run: "Proposed a code run",
+  web_search: tk("Searched the web"),
+  fetch_page: tk("Read a web page"),
+  find_repository: tk("Found the repository"),
+  list_commits: tk("Listed commits"),
+  show_commit: tk("Read a commit"),
+  list_repo_files: tk("Listed repository files"),
+  read_repo_file: tk("Read a repository file"),
+  list_documents: tk("Listed documents"),
+  read_document: tk("Read a document"),
+  translate: tk("Translated"),
+  list_events: tk("Checked the schedule"),
+  list_actions: tk("Checked earlier tasks"),
+  get_action_result: tk("Checked a task's result"),
+  propose_email: tk("Drafted an email"),
+  propose_event: tk("Drafted an event"),
+  propose_document: tk("Drafted a document"),
+  propose_workflow: tk("Drafted a workflow run"),
+  list_project_files: tk("Listed project files"),
+  read_project_file: tk("Read a project file"),
+  search_project: tk("Searched the project"),
+  propose_file_edit: tk("Proposed a file change"),
+  propose_code_run: tk("Proposed a code run"),
 };
 
 export function toolLabel(name: string): string {
-  return TOOL_LABELS[name] ?? name.replace(/_/g, " ");
+  const label = TOOL_LABELS[name];
+  return label ? t(label) : name.replace(/_/g, " ");
 }

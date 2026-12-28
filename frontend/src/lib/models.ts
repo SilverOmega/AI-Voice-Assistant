@@ -1,10 +1,11 @@
+import { tk } from "./i18n";
 import type { ChatConfig, ProviderName } from "./types";
 
 export const PROVIDER_LABELS: Record<ProviderName, string> = {
-  ollama: "On this computer (Ollama)",
-  anthropic: "Claude (API key)",
-  claude_cli: "Claude (your subscription)",
-  echo: "Test mode (no model)",
+  ollama: tk("On this computer (Ollama)"),
+  anthropic: tk("Claude (API key)"),
+  claude_cli: tk("Claude (your subscription)"),
+  echo: tk("Test mode (no model)"),
 };
 
 /** A model name as people read it: "llama3.2", "Claude Sonnet 5.5", "Echo". */

@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 /** Preparing pictures for upload: downscale in the browser so requests stay small and fast. */
 
 export const MAX_IMAGES = 4;
@@ -27,7 +29,7 @@ export async function prepareImage(file: File): Promise<PreparedImage> {
   try {
     bitmap = await createImageBitmap(file);
   } catch {
-    throw new Error(`${file.name || "This file"} is not an image the browser can open.`);
+    throw new Error(t("{name} is not an image the browser can open.", { name: file.name || t("This file") }));
   }
   const size = fitWithin(bitmap.width, bitmap.height);
   const keepAsIs =
@@ -41,12 +43,12 @@ export async function prepareImage(file: File): Promise<PreparedImage> {
     canvas.width = size.width;
     canvas.height = size.height;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Could not process the image.");
+    if (!ctx) throw new Error(t("Could not process the image."));
     ctx.fillStyle = "#fff"; // JPEG has no transparency
     ctx.fillRect(0, 0, size.width, size.height);
     ctx.drawImage(bitmap, 0, 0, size.width, size.height);
     blob = await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not process the image."))), "image/jpeg", JPEG_QUALITY),
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(t("Could not process the image.")))), "image/jpeg", JPEG_QUALITY),
     );
   }
   bitmap.close();
@@ -65,7 +67,7 @@ function readAsDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error ?? new Error("Could not read the image."));
+    reader.onerror = () => reject(reader.error ?? new Error(t("Could not read the image.")));
     reader.readAsDataURL(blob);
   });
 }

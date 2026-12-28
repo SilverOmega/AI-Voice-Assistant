@@ -34,6 +34,8 @@ from .notifications import NotificationCenter, shown_ip, visitor
 from .notifier import Notifier
 from .rates import RatesService
 from .schemas import (
+    InterfaceTranslateOut,
+    InterfaceTranslateRequest,
     ActionApprove,
     ActionDraftRequest,
     ActionOut,
@@ -376,6 +378,16 @@ async def translate_text(body: TranslateRequest, request: Request) -> TranslateO
     except LLMError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
     return TranslateOut(translation=translation, target=body.target)
+
+
+@router.post("/api/translate/interface", response_model=InterfaceTranslateOut)
+async def translate_interface(body: InterfaceTranslateRequest, request: Request) -> InterfaceTranslateOut:
+    """The app's own buttons and messages in a language it has no built-in translation for."""
+    try:
+        translations = await _svc(request).translate_interface([t.strip() for t in body.texts], body.target)
+    except LLMError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    return InterfaceTranslateOut(translations=translations, target=body.target)
 
 
 async def _until_disconnected(request: Request, every: float = 0.5) -> None:

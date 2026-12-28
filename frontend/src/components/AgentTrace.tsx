@@ -1,17 +1,20 @@
+import { useT } from "../hooks/useLanguage";
 import { activeStep, toolLabel, traceSummary } from "../lib/agentTrace";
+import { tk } from "../lib/i18n";
 import type { AgentStatus, AgentTrace as Trace } from "../lib/types";
 import { TeamIcon } from "./icons";
 
 const STATUS: Record<AgentStatus, { mark: string; label: string; cls: string }> = {
-  waiting: { mark: "○", label: "waiting", cls: "text-slate-400" },
-  running: { mark: "◐", label: "working", cls: "text-violet-500 animate-pulse" },
-  done: { mark: "✓", label: "done", cls: "text-emerald-600 dark:text-emerald-400" },
-  failed: { mark: "!", label: "didn't finish", cls: "text-amber-600 dark:text-amber-400" },
-  skipped: { mark: "–", label: "skipped", cls: "text-slate-400" },
+  waiting: { mark: "○", label: tk("waiting"), cls: "text-slate-400" },
+  running: { mark: "◐", label: tk("working"), cls: "text-violet-500 animate-pulse" },
+  done: { mark: "✓", label: tk("done"), cls: "text-emerald-600 dark:text-emerald-400" },
+  failed: { mark: "!", label: tk("didn't finish"), cls: "text-amber-600 dark:text-amber-400" },
+  skipped: { mark: "–", label: tk("skipped"), cls: "text-slate-400" },
 };
 
 /** Under an assistant reply: which helpers worked on it and what they did. Live while it streams. */
 export function AgentTrace({ trace, pending }: { trace?: Trace | null; pending?: boolean }) {
+  const t = useT();
   if (!trace || trace.steps.length === 0) return null;
   const active = pending ? activeStep(trace) : undefined;
   const lastTool = active?.tools[active.tools.length - 1];
@@ -22,10 +25,12 @@ export function AgentTrace({ trace, pending }: { trace?: Trace | null; pending?:
         <TeamIcon width={13} height={13} className={active ? "animate-pulse text-violet-500" : "text-violet-500"} />
         {active ? (
           <span className="truncate" role="status">
-            {active.title} is working{lastTool?.status === "running" ? `: ${toolLabel(lastTool.tool).toLowerCase()}…` : "…"}
+            {lastTool?.status === "running"
+              ? t("{helper} is working: {tool}…", { helper: t(active.title), tool: toolLabel(lastTool.tool).toLowerCase() })
+              : t("{helper} is working…", { helper: t(active.title) })}
           </span>
         ) : (
-          <span className="truncate">Worked with {traceSummary(trace)}</span>
+          <span className="truncate">{t("Worked with {helpers}", { helpers: traceSummary(trace) })}</span>
         )}
       </summary>
       <ol className="mt-2 space-y-2 pb-1">
@@ -34,10 +39,10 @@ export function AgentTrace({ trace, pending }: { trace?: Trace | null; pending?:
           return (
             <li key={i}>
               <div className="flex items-baseline gap-1.5">
-                <span className={`w-3 shrink-0 text-center font-bold ${s.cls}`} aria-label={s.label}>
+                <span className={`w-3 shrink-0 text-center font-bold ${s.cls}`} aria-label={t(s.label)}>
                   {s.mark}
                 </span>
-                <span className="font-medium text-slate-700 dark:text-slate-200">{step.title}</span>
+                <span className="font-medium text-slate-700 dark:text-slate-200">{t(step.title)}</span>
                 <span className="min-w-0 truncate text-slate-500" title={step.task}>
                   {step.task}
                 </span>

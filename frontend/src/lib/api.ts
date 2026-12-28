@@ -142,6 +142,15 @@ export const api = {
       body: JSON.stringify({ text, target }),
     }),
 
+  /** The app's own texts in a language without a built-in translation; null where the model gave none. */
+  translateInterface: async (texts: string[], target: string) =>
+    (
+      await request<{ translations: (string | null)[]; target: string }>(`${CHAT_BASE}/api/translate/interface`, {
+        method: "POST",
+        body: JSON.stringify({ texts, target }),
+      })
+    ).translations,
+
   // ---- documents: uploaded first, then sent with a message by id -------------
   /** The server reads the text right away and refuses files it can't read, with the reason. */
   uploadFile: async (file: File): Promise<UploadedFile> => {

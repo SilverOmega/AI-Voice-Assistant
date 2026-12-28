@@ -3,6 +3,7 @@ import { languageCode } from "../lib/languages";
 import type { VoicePrefs, VoiceServerMessage, VoiceState, WakeServerMessage } from "../lib/types";
 import { MicCapture } from "./mic";
 import { SpeechPlayer } from "./player";
+import { t } from "../lib/i18n";
 
 export interface VoiceCallbacks {
   onState: (state: VoiceState) => void;
@@ -187,7 +188,7 @@ export class VoiceController {
       this.connected = false;
       this.updateState();
       if (this.enabled) {
-        this.cb.onError("Voice service disconnected — reconnecting…");
+        this.cb.onError(t("Voice service disconnected — reconnecting…"));
         this.scheduleReconnect(() => this.connectVoice());
       }
     };
@@ -260,7 +261,7 @@ export class VoiceController {
       const msg = JSON.parse(e.data) as WakeServerMessage;
       if (msg.type === "wake") this.onWake();
       else if (msg.type === "score") this.cb.onWakeScore(msg.score);
-      else if (msg.type === "error") this.cb.onError(`Wake word: ${msg.message}`);
+      else if (msg.type === "error") this.cb.onError(t("Wake word: {message}", { message: msg.message }));
     };
     ws.onclose = () => {
       if (this.wakeWs !== ws) return;
@@ -349,8 +350,8 @@ export class VoiceController {
 
 function micErrorMessage(err: unknown): string {
   if (err instanceof DOMException) {
-    if (err.name === "NotAllowedError") return "Microphone permission was denied.";
-    if (err.name === "NotFoundError") return "No microphone was found.";
+    if (err.name === "NotAllowedError") return t("Microphone permission was denied.");
+    if (err.name === "NotFoundError") return t("No microphone was found.");
   }
-  return `Could not start the microphone: ${err instanceof Error ? err.message : String(err)}`;
+  return t("Could not start the microphone: {message}", { message: err instanceof Error ? err.message : String(err) });
 }

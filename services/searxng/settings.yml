@@ -22,5 +22,7 @@ search:
     - json
 
 outgoing:
+  # The chat service also passes timeout_limit with each search (services/chat/app/search.py),
+  # which this caps.
   request_timeout: 4.0
   max_request_timeout: 8.0

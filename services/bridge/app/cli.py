@@ -88,10 +88,17 @@ def find_cli(configured: str = "") -> list[str]:
         path = Path(configured).expanduser()
         if not path.is_file():
             raise CliUnavailable(f"CLAUDE_CLI_PATH points to {configured}, which isn't a file.")
-        return _command_for(path)
+        command = _command_for(path)
+        if command is None:
+            raise CliUnavailable(SHIM_ONLY)
+        return command
     found = shutil.which("claude")
+    shim_only = False
     if found:
-        return _command_for(Path(found))
+        command = _command_for(Path(found))
+        if command is not None:
+            return command
+        shim_only = True  # keep looking: there may be a native copy elsewhere
     home = Path.home()
     exe = "claude.exe" if sys.platform == "win32" else "claude"
     local = home / ".local" / "bin" / exe
@@ -105,21 +112,30 @@ def find_cli(configured: str = "") -> list[str]:
     ]
     if bundled:
         return [str(max(bundled, key=_version_key))]
-    raise CliUnavailable(NOT_FOUND)
+    raise CliUnavailable(SHIM_ONLY if shim_only else NOT_FOUND)
 
 
-def _command_for(path: Path) -> list[str]:
+SHIM_ONLY = (
+    "Found Claude Code only as a .cmd script. Install the native version "
+    "(claude install), or set CLAUDE_CLI_PATH to claude.exe."
+)
+
+
+def _command_for(path: Path) -> list[str] | None:
+    """The command for this file, or None for a shim that can't be run safely."""
     # A .cmd/.bat shim runs through cmd.exe, which would interpret characters in the
-    # instructions (they include web pages). Run the JavaScript entry point with node instead.
+    # instructions (they include web pages). Run what the shim points to directly instead:
+    # the native program newer npm packages ship, or the JavaScript entry point of older ones.
     if path.suffix.lower() in (".cmd", ".bat", ".ps1"):
-        script = path.parent / "node_modules" / "@anthropic-ai" / "claude-code" / "cli.js"
+        package = path.parent / "node_modules" / "@anthropic-ai" / "claude-code"
+        native = package / "bin" / ("claude.exe" if sys.platform == "win32" else "claude")
+        if native.is_file():
+            return [str(native)]
+        script = package / "cli.js"
         node = shutil.which("node")
         if script.is_file() and node:
             return [node, str(script)]
-        raise CliUnavailable(
-            "Found Claude Code only as a .cmd script. Install the native version "
-            "(claude install), or set CLAUDE_CLI_PATH to claude.exe."
-        )
+        return None
     return [str(path)]
 
 

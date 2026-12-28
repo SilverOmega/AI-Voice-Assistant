@@ -1,4 +1,5 @@
 import { Downsampler, FrameBuffer, floatToPcm16, rms } from "./pcm";
+import { t } from "../lib/i18n";
 
 /** Served from public/ as a real file: some browsers reject data: URLs for worklets. */
 const WORKLET_URL = "/capture-worklet.js";
@@ -33,7 +34,7 @@ export class MicCapture {
 
   private async open(): Promise<void> {
     if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error("Microphone access needs a secure context (https or localhost).");
+      throw new Error(t("Microphone access needs a secure context (https or localhost)."));
     }
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },

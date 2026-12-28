@@ -10,7 +10,13 @@ from pydantic import BaseModel, Field, PrivateAttr, field_validator, model_valid
 from .config import ProviderName
 from .documents import MAX_FILES_PER_MESSAGE
 from .llm.base import ImageData
-from .translate import MAX_TRANSLATE_CHARS, clean_language, valid_language
+from .translate import (
+    MAX_INTERFACE_TEXT_CHARS,
+    MAX_INTERFACE_TEXTS,
+    MAX_TRANSLATE_CHARS,
+    clean_language,
+    valid_language,
+)
 
 Role = Literal["user", "assistant", "system"]
 Source = Literal["text", "voice"]
@@ -214,6 +220,34 @@ class TranslateRequest(BaseModel):
 
 class TranslateOut(BaseModel):
     translation: str
+    target: str
+
+
+class InterfaceTranslateRequest(BaseModel):
+    """The app's own texts, for a language it has no built-in translation for."""
+
+    texts: list[str] = Field(min_length=1, max_length=MAX_INTERFACE_TEXTS)
+    target: str = Field(min_length=1)
+
+    @field_validator("target")
+    @classmethod
+    def _target(cls, value: str) -> str:
+        checked = _checked_language(value)
+        if checked is None:
+            raise ValueError("choose a language to translate into")
+        return checked
+
+    @field_validator("texts")
+    @classmethod
+    def _texts(cls, value: list[str]) -> list[str]:
+        if any(not t.strip() or len(t) > MAX_INTERFACE_TEXT_CHARS for t in value):
+            raise ValueError(f"each text needs 1 to {MAX_INTERFACE_TEXT_CHARS} characters")
+        return value
+
+
+class InterfaceTranslateOut(BaseModel):
+    # None where the model gave no usable translation: the app keeps the English text.
+    translations: list[str | None]
     target: str
 
 

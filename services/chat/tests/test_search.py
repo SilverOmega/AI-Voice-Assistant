@@ -7,6 +7,7 @@ from app.main import create_app
 from app.repository import Repository
 from app.schemas import WebLink, WebResults
 from app.search import (
+    CLIENT_TIMEOUT,
     BraveSearch,
     SearchError,
     SearxngSearch,
@@ -211,6 +212,7 @@ async def test_searxng_engine():
     web = await engine.search("sourdough", 5)
     assert seen["url"].path == "/search" and seen["url"].params["format"] == "json"
     assert seen["url"].params["q"] == "sourdough"
+    assert float(seen["url"].params["timeout_limit"]) < CLIENT_TIMEOUT
     assert web.links[0].snippet == "Bread." and web.related == ["sourdough starter", "sourdough discard recipes"]
 
     forbidden = SearxngSearch("http://searxng:8080", _engine_client(lambda r: httpx.Response(403)))
@@ -222,6 +224,12 @@ async def test_searxng_engine():
 
     with pytest.raises(SearchError, match="Couldn't reach"):
         await SearxngSearch("http://searxng:8080", _engine_client(down)).search("x", 5)
+
+    def slow(request):
+        raise httpx.ReadTimeout("slow")
+
+    with pytest.raises(SearchError, match="took too long"):
+        await SearxngSearch("http://searxng:8080", _engine_client(slow)).search("x", 5)
 
 
 async def test_brave_engine():

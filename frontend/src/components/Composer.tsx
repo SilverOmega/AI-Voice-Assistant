@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { LiveDictation } from "../audio/dictation";
+import { useT } from "../hooks/useLanguage";
 import { api } from "../lib/api";
 import { liveText } from "../lib/dictationText";
 import { ATTACH_ACCEPT, MAX_FILES, MAX_FILE_MB, describeFile, isImage } from "../lib/files";
 import { MAX_IMAGES, imageFiles, prepareImage, type PreparedImage } from "../lib/images";
+import { tk } from "../lib/i18n";
 import { requestNotifyPermission } from "../lib/notify";
 import type { ActionKind, AutomationInfo, UploadedFile } from "../lib/types";
 import { KIND_LABELS } from "./ActionCard";
+import { LanguageMenu } from "./LanguageMenu";
 import { ModelPicker } from "./ModelPicker";
 import {
   BoltIcon,
@@ -35,6 +38,8 @@ interface Props {
   onPhotoLimit: (attempted: number) => void;
   /** Code of the language dictation listens for ("vi"); null = the server's default. */
   dictationLanguage?: string | null;
+  /** The reply language on this device ("" = the language you use), and how to change it. */
+  replyLanguage?: { value: string; onChange: (language: string) => void };
   /** Web search for questions: on or off on this device, and whether the server has it. */
   webSearch?: { on: boolean; available: boolean | null; toggle: () => void };
   /** Helpers (agents): on or off on this device; the switch shows only with AGENT_MODE=toggle. */
@@ -52,11 +57,15 @@ interface Attachment {
 const touchKeyboard = () => window.matchMedia?.("(pointer: coarse)").matches ?? false;
 
 const TASKS: { kind: ActionKind; label: string; placeholder: string }[] = [
-  { kind: "email", label: "Draft an email", placeholder: "Who is it to, and what should it say?" },
-  { kind: "event", label: "Add to my schedule", placeholder: "What, when and where? e.g. Dentist tomorrow at 3pm" },
-  { kind: "document", label: "Compile a document", placeholder: "What should it cover? e.g. Summarize this chat as meeting notes" },
-  { kind: "workflow", label: "Run a workflow", placeholder: "What should the workflow do?" },
-  { kind: "code", label: "Run Python code", placeholder: "What should the program do? e.g. Count the primes below 1000" },
+  { kind: "email", label: tk("Draft an email"), placeholder: tk("Who is it to, and what should it say?") },
+  { kind: "event", label: tk("Add to my schedule"), placeholder: tk("What, when and where? e.g. Dentist tomorrow at 3pm") },
+  {
+    kind: "document",
+    label: tk("Compile a document"),
+    placeholder: tk("What should it cover? e.g. Summarize this chat as meeting notes"),
+  },
+  { kind: "workflow", label: tk("Run a workflow"), placeholder: tk("What should the workflow do?") },
+  { kind: "code", label: tk("Run Python code"), placeholder: tk("What should the program do? e.g. Count the primes below 1000") },
 ];
 
 let nextKey = 0;
@@ -83,9 +92,11 @@ export function Composer({
   onError,
   onPhotoLimit,
   dictationLanguage = null,
+  replyLanguage,
   webSearch,
   agents,
 }: Props) {
+  const t = useT();
   const [text, setText] = useState("");
   const [task, setTask] = useState<ActionKind | null>(null);
   const [menu, setMenu] = useState<"task" | "attach" | null>(null);
@@ -125,7 +136,7 @@ export function Composer({
     (task
       ? text.trim() !== "" && !drafting
       : (text.trim() !== "" || images.length > 0 || readyDocs.length > 0) && preparing === 0 && !uploading && !drafting);
-  const activeTask = TASKS.find((t) => t.kind === task);
+  const activeTask = TASKS.find((item) => item.kind === task);
 
   const submit = () => {
     if (!canSend || streaming) return;
@@ -180,16 +191,16 @@ export function Composer({
   const addFiles = (files: File[]) => {
     if (files.length === 0) return;
     if (task) {
-      return onError("Pictures and documents can't go with a task. Send them as a message first, then start the task.");
+      return onError(t("Pictures and documents can't go with a task. Send them as a message first, then start the task."));
     }
     void addImages(files.filter(isImage));
     const documents = files.filter((f) => !isImage(f));
     const room = MAX_FILES - docs.length;
     if (documents.length > room) {
-      onError(`A message can carry up to ${MAX_FILES} documents. The extra ones were left out.`);
+      onError(t("A message can carry up to {count} documents. The extra ones were left out.", { count: MAX_FILES }));
     }
     for (const file of documents.slice(0, Math.max(0, room))) {
-      if (file.size > MAX_FILE_MB * 1024 * 1024) onError(`${file.name} is larger than ${MAX_FILE_MB} MB.`);
+      if (file.size > MAX_FILE_MB * 1024 * 1024) onError(t("{name} is larger than {size} MB.", { name: file.name, size: MAX_FILE_MB }));
       else void addDocument(file.name, () => api.uploadFile(file));
     }
   };
@@ -197,7 +208,7 @@ export function Composer({
   const importLink = () => {
     const url = link.trim();
     if (!url) return;
-    if (docs.length >= MAX_FILES) return onError(`A message can carry up to ${MAX_FILES} documents.`);
+    if (docs.length >= MAX_FILES) return onError(t("A message can carry up to {count} documents.", { count: MAX_FILES }));
     setLink("");
     setLinkOpen(false);
     void addDocument(hostOf(url), () => api.importFile(url));
@@ -229,24 +240,24 @@ export function Composer({
     if (running) {
       setDictation("finishing");
       await running.stop(); // waits for the last phrase
-      if (heard.current.finals.length === 0) onError("No speech was recognized.");
+      if (heard.current.finals.length === 0) onError(t("No speech was recognized."));
       endDictation(running);
       return;
     }
     heard.current = { before: text, finals: [], partial: "" };
     const session = new LiveDictation({
-      onPartial: (t) => {
-        heard.current.partial = t;
+      onPartial: (words) => {
+        heard.current.partial = words;
         showHeard();
       },
-      onFinal: (t) => {
-        if (t.trim()) heard.current.finals.push(t);
+      onFinal: (words) => {
+        if (words.trim()) heard.current.finals.push(words);
         heard.current.partial = "";
         showHeard();
       },
-      onError: (message) => onError(`Dictation: ${message}`),
+      onError: (message) => onError(t("Dictation: {message}", { message })),
       onLost: () => {
-        onError("Dictation stopped: the connection to the voice service was lost.");
+        onError(t("Dictation stopped: the connection to the voice service was lost."));
         endDictation(session);
       },
     });
@@ -256,7 +267,7 @@ export function Composer({
       await session.start(dictationLanguage);
     } catch (err) {
       session.cancel();
-      if (live.current === session) onError(`Live dictation isn't available: ${(err as Error).message}`);
+      if (live.current === session) onError(t("Live dictation isn't available: {message}", { message: (err as Error).message }));
       endDictation(session);
     }
   };
@@ -287,12 +298,12 @@ export function Composer({
         {activeTask && (
           <div className="flex items-center gap-2 px-1 pt-1 text-xs">
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
-              <BoltIcon width={12} height={12} /> {activeTask.label}
-              <button onClick={() => setTask(null)} aria-label="Cancel task" className="ml-0.5 rounded-full hover:text-amber-700">
+              <BoltIcon width={12} height={12} /> {t(activeTask.label)}
+              <button onClick={() => setTask(null)} aria-label={t("Cancel task")} className="ml-0.5 rounded-full hover:text-amber-700">
                 <XIcon width={12} height={12} />
               </button>
             </span>
-            <span className="text-slate-500">You'll review the draft before anything is sent or saved.</span>
+            <span className="text-slate-500">{t("You'll review the draft before anything is sent or saved.")}</span>
           </div>
         )}
         {(images.length > 0 || preparing > 0 || docs.length > 0) && (
@@ -301,13 +312,13 @@ export function Composer({
               <div key={img.id} className="group relative">
                 <img
                   src={img.previewUrl}
-                  alt={img.name || "Attached picture"}
+                  alt={img.name || t("Attached picture")}
                   className="h-16 w-16 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
                 />
                 <button
                   onClick={() => setImages((list) => list.filter((i) => i.id !== img.id))}
-                  aria-label={`Remove ${img.name || "picture"}`}
-                  title="Remove"
+                  aria-label={t("Remove {name}", { name: img.name || t("picture") })}
+                  title={t("Remove")}
                   className="absolute -right-1.5 -top-1.5 rounded-full bg-slate-800 p-0.5 pointer-coarse:p-1.5 text-white shadow hover:bg-slate-700 dark:bg-slate-200 dark:text-slate-900"
                 >
                   <XIcon width={12} height={12} />
@@ -318,7 +329,7 @@ export function Composer({
               <div
                 key={`preparing-${i}`}
                 className="flex h-16 w-16 items-center justify-center rounded-lg border border-dashed border-slate-300 text-slate-400 dark:border-slate-700"
-                aria-label="Preparing picture"
+                aria-label={t("Preparing picture")}
               >
                 <Spinner />
               </div>
@@ -334,13 +345,13 @@ export function Composer({
                     {doc.name}
                   </span>
                   <span className="block truncate text-xs text-slate-500">
-                    {doc.file ? describeFile(doc.file) : "Reading…"}
+                    {doc.file ? describeFile(doc.file) : t("Reading…")}
                   </span>
                 </span>
                 <button
                   onClick={() => removeDoc(doc)}
-                  aria-label={`Remove ${doc.name}`}
-                  title="Remove"
+                  aria-label={t("Remove {name}", { name: doc.name })}
+                  title={t("Remove")}
                   className="shrink-0 self-start rounded p-1 pointer-coarse:p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                 >
                   <XIcon width={14} height={14} />
@@ -368,8 +379,8 @@ export function Composer({
               value={link}
               onChange={(e) => setLink(e.target.value)}
               onKeyDown={(e) => e.key === "Escape" && setLinkOpen(false)}
-              placeholder="Paste a share link or web address"
-              aria-label="Link to a document"
+              placeholder={t("Paste a share link or web address")}
+              aria-label={t("Link to a document")}
               className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-800"
             />
             <button
@@ -377,12 +388,12 @@ export function Composer({
               disabled={!link.trim()}
               className="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-40"
             >
-              Add
+              {t("Add")}
             </button>
             <button
               type="button"
               onClick={() => setLinkOpen(false)}
-              aria-label="Cancel link"
+              aria-label={t("Cancel link")}
               className="rounded p-1 pointer-coarse:p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
             >
               <XIcon width={16} height={16} />
@@ -409,19 +420,19 @@ export function Composer({
             }}
             placeholder={
               dictation === "recording"
-                ? "Listening… press the mic again to finish"
+                ? t("Listening… press the mic again to finish")
                 : activeTask
-                  ? activeTask.placeholder
+                  ? t(activeTask.placeholder)
                   : docs.length > 0
-                    ? "Ask about the document…"
+                    ? t("Ask about the document…")
                     : images.length > 0
-                      ? "Ask about the picture…"
+                      ? t("Ask about the picture…")
                       : touchKeyboard()
-                        ? "Message the assistant…"
-                        : "Enter to send, Shift+Enter for a new line"
+                        ? t("Message the assistant…")
+                        : t("Enter to send, Shift+Enter for a new line")
             }
             className="max-h-48 min-h-[3.5rem] w-full resize-none bg-transparent px-1.5 py-1 outline-none placeholder:text-slate-400 [field-sizing:content]"
-            aria-label="Message"
+            aria-label={t("Message")}
           />
         <div className="flex items-center gap-0.5">
           <input
@@ -440,8 +451,8 @@ export function Composer({
               onClick={() => setMenu((m) => (m === "task" ? null : "task"))}
               aria-expanded={menu === "task"}
               aria-haspopup="menu"
-              title="Tasks: draft an email, schedule, document or workflow"
-              aria-label="Tasks"
+              title={t("Tasks: draft an email, schedule, document or workflow")}
+              aria-label={t("Tasks")}
               className={`rounded-xl p-2 hover:bg-slate-100 dark:hover:bg-slate-800 ${task ? "text-amber-600" : "text-slate-400"}`}
             >
               <BoltIcon />
@@ -461,7 +472,7 @@ export function Composer({
                       key={kind}
                       role="menuitem"
                       disabled={unavailable}
-                      title={unavailable ? `Add ${setting} to .env to enable (see the README)` : undefined}
+                      title={unavailable ? t("Add {setting} to .env to enable (see the README)", { setting }) : undefined}
                       onClick={() => {
                         setTask(kind);
                         setMenu(null);
@@ -473,7 +484,7 @@ export function Composer({
                       }}
                       className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-slate-700"
                     >
-                      <Icon width={16} height={16} /> {label}
+                      <Icon width={16} height={16} /> {t(label)}
                     </button>
                   );
                 })}
@@ -486,8 +497,8 @@ export function Composer({
               disabled={task !== null}
               aria-expanded={menu === "attach"}
               aria-haspopup="menu"
-              title="Attach pictures or documents (or paste / drop them here)"
-              aria-label="Attach"
+              title={t("Attach pictures or documents (or paste / drop them here)")}
+              aria-label={t("Attach")}
               className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-800"
             >
               <PaperclipIcon />
@@ -507,10 +518,12 @@ export function Composer({
                 >
                   <ImageIcon width={16} height={16} className="mt-0.5 shrink-0" />
                   <span>
-                    Photos and files
+                    {t("Photos and files")}
                     <span className="block text-xs text-slate-500 dark:text-slate-400">
-                      From this device, or iCloud Drive, Google Drive, OneDrive and Dropbox on phones and synced
-                      folders. PDF, Word, Excel, PowerPoint, text. Up to {MAX_FILE_MB} MB.
+                      {t(
+                        "From this device, or iCloud Drive, Google Drive, OneDrive and Dropbox on phones and synced folders. PDF, Word, Excel, PowerPoint, text. Up to {size} MB.",
+                        { size: MAX_FILE_MB },
+                      )}
                     </span>
                   </span>
                 </button>
@@ -525,10 +538,9 @@ export function Composer({
                 >
                   <LinkIcon width={16} height={16} className="mt-0.5 shrink-0" />
                   <span>
-                    From a link
+                    {t("From a link")}
                     <span className="block text-xs text-slate-500 dark:text-slate-400">
-                      A Google Drive, Docs, OneDrive or Dropbox file shared with "anyone with the link", or a web
-                      page.
+                      {t("A Google Drive, Docs, OneDrive or Dropbox file shared with “anyone with the link”, or a web page.")}
                     </span>
                   </span>
                 </button>
@@ -540,13 +552,13 @@ export function Composer({
               onClick={webSearch.toggle}
               disabled={webSearch.available === false || task !== null}
               aria-pressed={webSearch.on && webSearch.available !== false}
-              aria-label="Search the web"
+              aria-label={t("Search the web")}
               title={
                 webSearch.available === false
-                  ? "Web search is off on the server (WEB_SEARCH in .env)"
+                  ? t("Web search is off on the server (WEB_SEARCH in .env)")
                   : webSearch.on
-                    ? "Web search is on: questions are looked up, with links and related topics under replies. Click to turn off."
-                    : "Web search is off. Click to look questions up and get links and related topics."
+                    ? t("Web search is on: questions are looked up, with links and related topics under replies. Click to turn off.")
+                    : t("Web search is off. Click to look questions up and get links and related topics.")
               }
               className={`rounded-xl p-2 disabled:opacity-40 ${
                 webSearch.on && webSearch.available !== false
@@ -562,11 +574,11 @@ export function Composer({
               onClick={agents.toggle}
               disabled={task !== null}
               aria-pressed={agents.on}
-              aria-label="Agents"
+              aria-label={t("Agents")}
               title={
                 agents.on
-                  ? "Agents are on: helpers research, read documents, draft tasks and work on code before the reply. Slower. Click to turn off."
-                  : "Agents are off. Click to let helpers research, read documents, draft tasks and work on code first."
+                  ? t("Agents are on: helpers research, read documents, draft tasks and work on code before the reply. Slower. Click to turn off.")
+                  : t("Agents are off. Click to let helpers research, read documents, draft tasks and work on code first.")
               }
               className={`rounded-xl p-2 disabled:opacity-40 ${
                 agents.on
@@ -580,8 +592,8 @@ export function Composer({
           <button
             onClick={toggleDictation}
             disabled={dictation === "finishing"}
-            title={dictation === "recording" ? "Stop dictation" : "Dictate (speech to text)"}
-            aria-label="Dictate"
+            title={dictation === "recording" ? t("Stop dictation") : t("Dictate (speech to text)")}
+            aria-label={t("Dictate")}
             className={`relative rounded-xl p-2 ${
               dictation === "recording"
                 ? "pulse-ring text-red-500"
@@ -592,11 +604,18 @@ export function Composer({
               {dictation === "finishing" ? <Spinner /> : <MicIcon />}
             </span>
           </button>
+          {replyLanguage && (
+            <LanguageMenu
+              value={replyLanguage.value}
+              onChange={replyLanguage.onChange}
+              disabled={streaming || drafting || dictation !== "idle"}
+            />
+          )}
           <ModelPicker disabled={streaming || drafting} onError={onError} />
           {streaming ? (
             <button
               onClick={onStop}
-              aria-label="Stop generating"
+              aria-label={t("Stop generating")}
               className="ml-auto flex h-9 w-9 items-center justify-center rounded-full bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900"
             >
               <StopIcon width={18} height={18} />
@@ -605,8 +624,8 @@ export function Composer({
             <button
               onClick={submit}
               disabled={!canSend}
-              title={uploading ? "Wait until the documents are read" : undefined}
-              aria-label={task ? "Draft task" : "Send"}
+              title={uploading ? t("Wait until the documents are read") : undefined}
+              aria-label={task ? t("Draft task") : t("Send")}
               className="ml-auto flex h-9 w-9 items-center justify-center rounded-full bg-sky-400 text-white shadow-sm shadow-sky-200 hover:bg-sky-500 disabled:bg-sky-100 disabled:shadow-none dark:shadow-none dark:disabled:bg-sky-950 dark:disabled:text-sky-800"
             >
               <PawIcon width={20} height={20} />

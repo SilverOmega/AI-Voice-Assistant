@@ -5,6 +5,7 @@ import type { PreparedImage } from "../lib/images";
 import { localNow } from "../lib/notify";
 import type { PlanTemplate } from "../lib/plans";
 import type { Action, ActionKind, Message, Session, Source, UploadedFile } from "../lib/types";
+import { t } from "../lib/i18n";
 
 function localMessage(sessionId: string, role: "user" | "assistant", content: string, source: Source): Message {
   return {
@@ -60,7 +61,7 @@ export function useChat({ onActionChange, language = "", search = false, agents 
     try {
       setSessions(await api.listSessions());
     } catch (err) {
-      setError(`Chat service unavailable: ${(err as Error).message}`);
+      setError(t("Chat service unavailable: {message}", { message: (err as Error).message }));
     }
   }, []);
 
@@ -239,7 +240,7 @@ export function useChat({ onActionChange, language = "", search = false, agents 
         void refreshSessions();
       } catch (err) {
         replaceAction(placeholderId, null);
-        setError(`Couldn't draft that: ${(err as Error).message}`);
+        setError(t("Couldn't draft that: {message}", { message: (err as Error).message }));
       } finally {
         setDrafting(false);
       }
@@ -263,7 +264,7 @@ export function useChat({ onActionChange, language = "", search = false, agents 
         if (activeIdRef.current === sessionId) setActions((list) => [...list, action]);
         onActionChangeRef.current?.(action);
       } catch (err) {
-        setError(`Couldn't prepare the run: ${(err as Error).message}`);
+        setError(t("Couldn't prepare the run: {message}", { message: (err as Error).message }));
       }
     },
     [drafting, ensureSession],
@@ -302,7 +303,7 @@ export function useChat({ onActionChange, language = "", search = false, agents 
   );
 
   const startPlan = useCallback(
-    (plan: PlanTemplate) => startChat(plan.prompt, `Plan: ${plan.title}`),
+    (plan: PlanTemplate) => startChat(plan.prompt, t("Plan: {title}", { title: t(plan.title) })),
     [startChat],
   );
 

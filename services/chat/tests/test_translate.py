@@ -122,3 +122,40 @@ async def test_translation_stops_when_the_reader_leaves():
     resp = await routes.translate_text(TranslateRequest(text="Hello", target="French"), request)
     assert resp.status_code == 499
     assert stopped.is_set()
+
+
+async def test_interface_translation_is_batched_checked_and_cached(client, provider):
+    provider.reply = '{"1": "새 채팅", "2": "{count}개의 문서", "3": "설정 열기"}'
+    texts = ["New chat", "{count} documents", "Open {name}"]
+    resp = await client.post("/api/translate/interface", json={"texts": texts, "target": "Korean"})
+    assert resp.status_code == 200
+    # "Open {name}" lost its placeholder, so the app keeps the English text for it.
+    assert resp.json() == {"translations": ["새 채팅", "{count}개의 문서", None], "target": "Korean"}
+    turns, params = provider.calls[-1]
+    assert "into Korean" in params.system
+    assert '"1": "New chat"' in turns[-1].content
+
+    # Only the text without a translation goes to the model again.
+    provider.reply = '{"1": "{name} 열기"}'
+    calls = len(provider.calls)
+    resp = await client.post("/api/translate/interface", json={"texts": texts, "target": "korean"})
+    assert resp.json()["translations"] == ["새 채팅", "{count}개의 문서", "{name} 열기"]
+    assert len(provider.calls) == calls + 1
+    assert '"1": "Open {name}"' in provider.calls[-1][0][-1].content
+
+    # Everything cached: no model call at all.
+    await client.post("/api/translate/interface", json={"texts": texts[:2], "target": "Korean"})
+    assert len(provider.calls) == calls + 1
+
+
+async def test_interface_translation_validation_and_errors(client, provider):
+    post = lambda body: client.post("/api/translate/interface", json=body)  # noqa: E731
+    assert (await post({"texts": [], "target": "Korean"})).status_code == 422
+    assert (await post({"texts": ["Hi"], "target": "auto"})).status_code == 422
+    assert (await post({"texts": [" "], "target": "Korean"})).status_code == 422
+    assert (await post({"texts": ["x" * 401], "target": "Korean"})).status_code == 422
+    assert (await post({"texts": ["Hi"] * 61, "target": "Korean"})).status_code == 422
+
+    provider.reply = "Sorry, I can't do that."
+    resp = await post({"texts": ["Settings"], "target": "Korean"})
+    assert resp.status_code == 502

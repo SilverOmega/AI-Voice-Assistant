@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useT } from "../hooks/useLanguage";
 import type { WebResults } from "../lib/types";
 import { ExternalIcon, GlobeIcon } from "./icons";
 
@@ -33,12 +34,13 @@ interface Props {
 
 /** Under an assistant reply: the web pages its answer drew on, and related topics to ask about next. */
 export function WebSources({ web, searching, onAsk }: Props) {
+  const t = useT();
   const [expanded, setExpanded] = useState(false);
   if (searching) {
     return (
       <p className="mt-1.5 flex items-center gap-1.5 px-1 text-xs text-slate-500 dark:text-slate-400" role="status">
         <GlobeIcon width={13} height={13} className="animate-pulse" />
-        <span className="truncate">Searching the web for “{searching}”…</span>
+        <span className="truncate">{t("Searching the web for “{query}”…", { query: searching })}</span>
       </p>
     );
   }
@@ -49,9 +51,9 @@ export function WebSources({ web, searching, onAsk }: Props) {
   return (
     <div className="mt-1.5 w-full max-w-[85%] space-y-2">
       {web.links.length > 0 && (
-        <section aria-label="Websites to read more">
+        <section aria-label={t("Websites to read more")}>
           <h3 className="mb-1 flex items-center gap-1.5 px-1 text-xs font-medium text-slate-500 dark:text-slate-400">
-            <GlobeIcon width={13} height={13} /> Read more on the web
+            <GlobeIcon width={13} height={13} /> {t("Read more on the web")}
           </h3>
           <ul className="grid gap-1.5 sm:grid-cols-2">
             {shown.map((link) => (
@@ -80,21 +82,21 @@ export function WebSources({ web, searching, onAsk }: Props) {
               onClick={() => setExpanded((e) => !e)}
               className="mt-1 rounded px-1 text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
             >
-              {expanded ? "Show fewer" : `Show ${hidden} more`}
+              {expanded ? t("Show fewer") : t("Show {count} more", { count: hidden })}
             </button>
           )}
         </section>
       )}
       {web.related.length > 0 && (
-        <section aria-label="Related topics">
-          <h3 className="mb-1 px-1 text-xs font-medium text-slate-500 dark:text-slate-400">Related topics</h3>
+        <section aria-label={t("Related topics")}>
+          <h3 className="mb-1 px-1 text-xs font-medium text-slate-500 dark:text-slate-400">{t("Related topics")}</h3>
           <div className="flex flex-wrap gap-1.5">
             {web.related.map((topic) => (
               <button
                 key={topic}
                 onClick={() => onAsk?.(topic)}
                 disabled={!onAsk}
-                title={onAsk ? `Ask about “${topic}”` : "Wait for the reply to finish"}
+                title={onAsk ? t("Ask about “{topic}”", { topic }) : t("Wait for the reply to finish")}
                 className="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-left text-xs text-sky-800 hover:bg-sky-100 disabled:opacity-50 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-200 dark:hover:bg-sky-900/60"
               >
                 {topic}

@@ -1,5 +1,6 @@
 import { VOICE_BASE, wsUrl } from "../lib/api";
 import { MicCapture } from "./mic";
+import { t } from "../lib/i18n";
 
 export interface DictationHandlers {
   /** What the phrase being spoken sounds like so far; replaced by the next partial or final. */
@@ -78,7 +79,7 @@ export class LiveDictation {
       ws.binaryType = "arraybuffer";
       const timer = window.setTimeout(() => {
         ws.close();
-        reject(new Error("the voice service didn't answer"));
+        reject(new Error(t("the voice service didn't answer")));
       }, OPEN_TIMEOUT_MS);
       ws.onopen = () => {
         window.clearTimeout(timer);
@@ -92,7 +93,7 @@ export class LiveDictation {
       };
       ws.onerror = () => {
         window.clearTimeout(timer);
-        if (this.ws !== ws) reject(new Error("couldn't reach the voice service"));
+        if (this.ws !== ws) reject(new Error(t("couldn't reach the voice service")));
       };
       ws.onclose = () => {
         if (this.ws !== ws) return;
@@ -111,7 +112,7 @@ export class LiveDictation {
         }
         if (msg.type === "partial") this.handlers.onPartial(String(msg.text ?? ""));
         else if (msg.type === "final") this.handlers.onFinal(String(msg.text ?? ""));
-        else if (msg.type === "error") this.handlers.onError(String(msg.message ?? "Something went wrong."));
+        else if (msg.type === "error") this.handlers.onError(String(msg.message ?? t("Something went wrong.")));
         else if (msg.type === "done") this.finished?.();
       };
     });

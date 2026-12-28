@@ -28,7 +28,7 @@ from .repository import Repository
 from .schemas import ActionOut, AgentTrace, FileRef, MessageOut, RuntimeConfig, Source, WebResults
 from .github import GitHubClient
 from .search import SearchEngine, SearchError, about_code, results_context, search_query, worth_searching
-from .translate import TranslationCache, reply_language_instruction, translate
+from .translate import TranslationCache, reply_language_instruction, translate, translate_interface
 from .workspace import Workspace
 
 log = logging.getLogger(__name__)
@@ -364,6 +364,36 @@ class ChatService:
             raise LLMError("The model returned an empty translation. Try again.")
         log.info("translated %d chars into %s in %.1fs", len(text), target, time.perf_counter() - started)
         self._translations.put(key, result)
+        return result
+
+    async def translate_interface(self, texts: list[str], target: str) -> list[str | None]:
+        """The app's labels in `target`, for a language with no built-in translation.
+
+        Each text is cached on its own, so every device switching to the language after the
+        first one gets the interface without a model call."""
+        model = self.resolved_model()
+        keys = [(self.runtime.provider, model, target.casefold(), "\0interface", t) for t in texts]
+        result: list[str | None] = [self._translations.get(k) for k in keys]
+        missing = [i for i, hit in enumerate(result) if hit is None]
+        if not missing:
+            return result
+        provider = self.registry.get(self.runtime.provider)
+        started = time.perf_counter()
+        try:
+            translated = await translate_interface(
+                provider, model, [texts[i] for i in missing], target, self.settings.max_output_tokens
+            )
+        except LLMAuthError as exc:
+            await self._notify_rejected(exc, None)
+            raise
+        for i, value in zip(missing, translated):
+            if value is not None:
+                result[i] = value
+                self._translations.put(keys[i], value)
+        log.info(
+            "translated %d interface texts into %s in %.1fs (%d usable)",
+            len(missing), target, time.perf_counter() - started, sum(v is not None for v in translated),
+        )
         return result
 
     async def _notify_truncated(self, session_id: str, max_tokens: int) -> None:

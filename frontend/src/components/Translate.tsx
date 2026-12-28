@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type RefObject } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { useT } from "../hooks/useLanguage";
 import { api } from "../lib/api";
 import { findLanguage, LANGUAGES, languageLabel, MAX_LANGUAGE_CHARS, validLanguageName } from "../lib/languages";
 import { MAX_TRANSLATE_CHARS, TranslationStore } from "../lib/translate";
@@ -56,6 +57,7 @@ interface PickerProps {
 
 /** The listed languages, or any other typed in by name. */
 export function LanguagePicker({ value, onChange, autoLabel, className = "", ...rest }: PickerProps) {
+  const t = useT();
   const listed = value ? findLanguage(value) : undefined;
   const [other, setOther] = useState(Boolean(value) && !listed);
   const [typed, setTyped] = useState(listed ? "" : value);
@@ -84,7 +86,7 @@ export function LanguagePicker({ value, onChange, autoLabel, className = "", ...
             {languageLabel(l.name)}
           </option>
         ))}
-        <option value={OTHER}>Other language…</option>
+        <option value={OTHER}>{t("Other language…")}</option>
       </select>
       {other && (
         <>
@@ -93,8 +95,8 @@ export function LanguagePicker({ value, onChange, autoLabel, className = "", ...
             className={className}
             value={typed}
             maxLength={MAX_LANGUAGE_CHARS}
-            placeholder="Type a language, e.g. Swiss German"
-            aria-label="Language name"
+            placeholder={t("Type a language, e.g. Swiss German")}
+            aria-label={t("Language name")}
             autoFocus
             onChange={(e) => {
               setTyped(e.target.value);
@@ -103,7 +105,7 @@ export function LanguagePicker({ value, onChange, autoLabel, className = "", ...
           />
           {typed && !typedOk && (
             <span className="block text-xs text-red-600 dark:text-red-400">
-              Use letters only, like “Swiss German” or “Tagalog”.
+              {t("Use letters only, like “Swiss German” or “Tagalog”.")}
             </span>
           )}
         </>
@@ -126,6 +128,7 @@ interface MessageTranslationProps {
 
 /** A message's translation, shown inside its bubble under the original. */
 export function MessageTranslation({ text, target, markdown, tone, open }: MessageTranslationProps) {
+  const t = useT();
   const [state, retry] = useTranslation(text, target, open);
   if (!open) return null;
   const muted = tone === "user" ? "text-sky-100" : "text-slate-500 dark:text-slate-400";
@@ -138,14 +141,14 @@ export function MessageTranslation({ text, target, markdown, tone, open }: Messa
         <TranslateIcon width={11} height={11} /> {languageLabel(target)}
       </div>
       {state.status === "loading" || state.status === "idle" ? (
-        <p className={`animate-pulse text-sm ${muted}`}>Translating…</p>
+        <p className={`animate-pulse text-sm ${muted}`}>{t("Translating…")}</p>
       ) : state.status === "error" ? (
         <p className="text-sm">
           <span className={tone === "user" ? "text-white" : "text-red-600 dark:text-red-400"}>
-            Couldn't translate: {state.error}
+            {t("Couldn't translate: {message}", { message: state.error })}
           </span>{" "}
           <button onClick={retry} className="underline">
-            Try again
+            {t("Try again")}
           </button>
         </p>
       ) : markdown ? (
@@ -196,6 +199,7 @@ function selectionIn(container: HTMLElement | null): { text: string; anchor: Anc
  * the translation, with a language menu to read it in any other language.
  */
 export function SelectionTranslator({ containerRef, target, onTarget }: SelectionTranslatorProps) {
+  const t = useT();
   const [chip, setChip] = useState<{ text: string; anchor: Anchor } | null>(null);
   const [panel, setPanel] = useState<{ text: string; anchor: Anchor } | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -256,7 +260,7 @@ export function SelectionTranslator({ containerRef, target, onTarget }: Selectio
           }}
           className="fixed z-30 flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-medium text-white shadow-lg hover:bg-slate-700 pointer-coarse:px-4 pointer-coarse:py-2 pointer-coarse:text-sm dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
         >
-          <TranslateIcon width={14} height={14} /> Translate
+          <TranslateIcon width={14} height={14} /> {t("Translate")}
         </button>
       )}
       {panel && (
@@ -293,6 +297,7 @@ interface PanelProps {
 }
 
 function TranslationPanel({ ref, text, anchor, target, onTarget, onClose }: PanelProps) {
+  const t = useT();
   const [state, retry] = useTranslation(text, target, true);
   const [copied, setCopied] = useState(false);
   const field =
@@ -314,16 +319,16 @@ function TranslationPanel({ ref, text, anchor, target, onTarget, onClose }: Pane
       ref={ref}
       data-translate-panel
       role="dialog"
-      aria-label="Translation"
+      aria-label={t("Translation")}
       style={{ ...place(anchor, PANEL_WIDTH, true), maxHeight: "min(24rem, 60vh)" }}
       className="fixed z-30 flex flex-col overflow-hidden rounded-xl bg-white text-slate-900 shadow-2xl ring-1 ring-slate-900/10 dark:bg-slate-900 dark:text-slate-100 dark:ring-white/15"
     >
       <div className="flex items-start gap-2 border-b border-slate-200 p-2 dark:border-slate-700">
         <TranslateIcon width={16} height={16} className="mt-1.5 shrink-0 text-sky-500" />
         <div className="min-w-0 flex-1">
-          <LanguagePicker value={target} onChange={onTarget} className={field} aria-label="Translate into" />
+          <LanguagePicker value={target} onChange={onTarget} className={field} aria-label={t("Translate into")} />
         </div>
-        <button onClick={onClose} aria-label="Close translation" className="rounded p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <button onClick={onClose} aria-label={t("Close translation")} className="rounded p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
           <XIcon width={14} height={14} />
         </button>
       </div>
@@ -335,13 +340,13 @@ function TranslationPanel({ ref, text, anchor, target, onTarget, onClose }: Pane
           </p>
         ) : state.status === "error" ? (
           <p className="text-red-600 dark:text-red-400">
-            Couldn't translate: {state.error}{" "}
+            {t("Couldn't translate: {message}", { message: state.error })}{" "}
             <button onClick={retry} className="underline">
-              Try again
+              {t("Try again")}
             </button>
           </p>
         ) : (
-          <p className="animate-pulse text-slate-500">Translating…</p>
+          <p className="animate-pulse text-slate-500">{t("Translating…")}</p>
         )}
       </div>
       {state.status === "done" && (
@@ -350,7 +355,7 @@ function TranslationPanel({ ref, text, anchor, target, onTarget, onClose }: Pane
             onClick={copy}
             className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
           >
-            <CopyIcon width={12} height={12} /> {copied ? "Copied" : "Copy"}
+            <CopyIcon width={12} height={12} /> {copied ? t("Copied") : t("Copy")}
           </button>
         </div>
       )}
