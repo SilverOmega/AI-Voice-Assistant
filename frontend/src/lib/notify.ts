@@ -1,3 +1,5 @@
+import { appLocale, t } from "./i18n";
+
 /** Local time as YYYY-MM-DDTHH:MM, the format the server and datetime-local inputs use. */
 export function localNow(date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -13,7 +15,7 @@ export function parseLocal(value: string): Date {
 }
 
 export function formatWhen(value: string): string {
-  return parseLocal(value).toLocaleString(undefined, {
+  return parseLocal(value).toLocaleString(appLocale(), {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -67,8 +69,8 @@ export function notifyDesktop(title: string, body: string, sessionId?: string): 
 /** "just now", "5 min ago", "3 h ago", then the date. */
 export function timeAgo(iso: string, now = Date.now()): string {
   const minutes = Math.floor((now - new Date(iso).getTime()) / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h ago`;
-  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  if (minutes < 1) return t("just now");
+  if (minutes < 60) return t("{count} min ago", { count: minutes });
+  if (minutes < 24 * 60) return t("{count} h ago", { count: Math.floor(minutes / 60) });
+  return new Date(iso).toLocaleDateString(appLocale(), { day: "numeric", month: "short" });
 }

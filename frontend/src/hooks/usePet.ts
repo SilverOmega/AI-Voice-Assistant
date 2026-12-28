@@ -1,12 +1,13 @@
 import { useCallback, useState } from "react";
+import { tk } from "../lib/i18n";
 
 export type PetKind = "cat" | "dog" | "bunny" | "none";
 
 export const PETS: { id: PetKind; label: string }[] = [
-  { id: "cat", label: "Cat" },
-  { id: "dog", label: "Dog" },
-  { id: "bunny", label: "Bunny" },
-  { id: "none", label: "No pet" },
+  { id: "cat", label: tk("Cat") },
+  { id: "dog", label: tk("Dog") },
+  { id: "bunny", label: tk("Bunny") },
+  { id: "none", label: tk("No pet") },
 ];
 
 const PET_KEY = "assistant.pet";

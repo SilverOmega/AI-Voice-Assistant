@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+import { useT } from "../hooks/useLanguage";
+import { tk } from "../lib/i18n";
 import type { VoiceMode, VoicePrefs, VoiceState } from "../lib/types";
 import { MicIcon, StopIcon } from "./icons";
 
@@ -18,20 +20,20 @@ interface Props {
 }
 
 const MODES: { id: VoiceMode; label: string; hint: string }[] = [
-  { id: "ptt", label: "Push to talk", hint: "Hold the button (or Space) while speaking" },
-  { id: "handsfree", label: "Hands-free", hint: "Just talk; pauses end your turn" },
-  { id: "wake", label: "Wake word", hint: "Say the wake phrase to start" },
+  { id: "ptt", label: tk("Push to talk"), hint: tk("Hold the button (or Space) while speaking") },
+  { id: "handsfree", label: tk("Hands-free"), hint: tk("Just talk; pauses end your turn") },
+  { id: "wake", label: tk("Wake word"), hint: tk("Say the wake phrase to start") },
 ];
 
 const STATE_TEXT: Record<VoiceState, string> = {
-  off: "Voice off",
-  connecting: "Connecting…",
-  "wake-listening": "Waiting for wake word",
-  listening: "Listening",
-  recording: "Hearing you…",
-  transcribing: "Transcribing…",
-  thinking: "Thinking…",
-  speaking: "Speaking",
+  off: tk("Voice off"),
+  connecting: tk("Connecting…"),
+  "wake-listening": tk("Waiting for wake word"),
+  listening: tk("Listening"),
+  recording: tk("Hearing you…"),
+  transcribing: tk("Transcribing…"),
+  thinking: tk("Thinking…"),
+  speaking: tk("Speaking"),
 };
 
 const ORB_COLOR: Record<VoiceState, string> = {
@@ -51,6 +53,7 @@ function wakeLabel(model: string) {
 
 export function VoiceBar(props: Props) {
   const { prefs, state, enabled } = props;
+  const t = useT();
   const ptt = prefs.mode === "ptt";
 
   // Space bar = push-to-talk when voice is on and focus is not in a text field.
@@ -90,7 +93,7 @@ export function VoiceBar(props: Props) {
 
   const busy = state === "speaking" || state === "thinking" || state === "transcribing";
   const statusText =
-    state === "wake-listening" ? `Say “${wakeLabel(prefs.wakeModel)}”` : STATE_TEXT[state];
+    state === "wake-listening" ? t("Say “{phrase}”", { phrase: wakeLabel(prefs.wakeModel) }) : t(STATE_TEXT[state]);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-2 pb-2 sm:px-4">
@@ -98,8 +101,8 @@ export function VoiceBar(props: Props) {
         <button
           onClick={enabled && ptt ? undefined : props.onToggle}
           {...pttHandlers}
-          aria-label={enabled ? (ptt ? "Hold to talk" : "Turn voice off") : "Turn voice on"}
-          title={enabled ? (ptt ? "Hold to talk" : "Turn voice off") : "Turn voice on"}
+          aria-label={enabled ? (ptt ? t("Hold to talk") : t("Turn voice off")) : t("Turn voice on")}
+          title={enabled ? (ptt ? t("Hold to talk") : t("Turn voice off")) : t("Turn voice on")}
           className={`relative flex h-12 w-12 shrink-0 touch-none select-none items-center [-webkit-touch-callout:none] justify-center rounded-full transition-colors ${ORB_COLOR[state]} ${
             state === "recording" ? "pulse-ring" : ""
           }`}
@@ -118,7 +121,7 @@ export function VoiceBar(props: Props) {
           <div className="flex items-center gap-2 text-sm font-medium">
             <span>{statusText}</span>
             {state === "wake-listening" && (
-              <span className="h-1.5 w-16 overflow-hidden rounded bg-slate-200 dark:bg-slate-700" title="Wake-word confidence">
+              <span className="h-1.5 w-16 overflow-hidden rounded bg-slate-200 dark:bg-slate-700" title={t("Wake-word confidence")}>
                 <span
                   className="block h-full bg-violet-500 transition-[width]"
                   style={{ width: `${Math.round(props.wakeScore * 100)}%` }}
@@ -130,9 +133,9 @@ export function VoiceBar(props: Props) {
             {props.error ? (
               <span className="text-amber-600 dark:text-amber-400">{props.error}</span>
             ) : enabled ? (
-              MODES.find((m) => m.id === prefs.mode)?.hint
+              t(MODES.find((m) => m.id === prefs.mode)?.hint ?? "")
             ) : (
-              "Press the mic to start a voice conversation"
+              t("Press the mic to start a voice conversation")
             )}
           </p>
         </div>
@@ -143,7 +146,7 @@ export function VoiceBar(props: Props) {
               onClick={props.onInterrupt}
               className="flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 text-xs hover:bg-white dark:border-slate-700 dark:hover:bg-slate-800"
             >
-              <StopIcon width={12} height={12} /> Stop
+              <StopIcon width={12} height={12} /> {t("Stop")}
             </button>
           )}
           {enabled && state === "wake-listening" && (
@@ -151,7 +154,7 @@ export function VoiceBar(props: Props) {
               onClick={props.onWakeNow}
               className="rounded-lg border border-slate-300 px-2 py-1 text-xs hover:bg-white dark:border-slate-700 dark:hover:bg-slate-800"
             >
-              Talk now
+              {t("Talk now")}
             </button>
           )}
           {enabled && ptt && (
@@ -159,22 +162,22 @@ export function VoiceBar(props: Props) {
               onClick={props.onToggle}
               className="rounded-lg border border-slate-300 px-2 py-1 text-xs hover:bg-white dark:border-slate-700 dark:hover:bg-slate-800"
             >
-              Voice off
+              {t("Voice off")}
             </button>
           )}
-          <div role="radiogroup" aria-label="Voice mode" className="flex rounded-lg bg-slate-200 p-0.5 text-xs dark:bg-slate-800">
+          <div role="radiogroup" aria-label={t("Voice mode")} className="flex rounded-lg bg-slate-200 p-0.5 text-xs dark:bg-slate-800">
             {MODES.map((m) => (
               <button
                 key={m.id}
                 role="radio"
                 aria-checked={prefs.mode === m.id}
                 onClick={() => props.onPrefs({ mode: m.id })}
-                title={m.hint}
+                title={t(m.hint)}
                 className={`rounded-md px-2 py-1 pointer-coarse:py-2 ${
                   prefs.mode === m.id ? "bg-white shadow-sm dark:bg-slate-600" : "text-slate-600 dark:text-slate-400"
                 }`}
               >
-                {m.label}
+                {t(m.label)}
               </button>
             ))}
           </div>
@@ -185,7 +188,7 @@ export function VoiceBar(props: Props) {
               onChange={(e) => props.onPrefs({ speakReplies: e.target.checked })}
               className="accent-indigo-600"
             />
-            Speak replies
+            {t("Speak replies")}
           </label>
         </div>
       </div>

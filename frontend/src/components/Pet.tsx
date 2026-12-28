@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Snorer, type SnoreVoice } from "../audio/snore";
 import { PETS, type PetKind } from "../hooks/usePet";
+import { useT } from "../hooks/useLanguage";
 
 type Kind = Exclude<PetKind, "none">;
 
@@ -28,7 +29,8 @@ export function Pet({ kind, asleep, className = "" }: Props) {
   const [snoring, setSnoring] = useState(false);
   // Restarts the breathing animation so it rises and falls with the snore.
   const [breath, setBreath] = useState(0);
-  const name = PETS.find((p) => p.id === kind)!.label.toLowerCase();
+  const t = useT();
+  const name = t(PETS.find((p) => p.id === kind)!.label).toLowerCase();
 
   const start = () => {
     (snorer.current ??= new Snorer()).start(VOICES[kind]);
@@ -66,7 +68,9 @@ export function Pet({ kind, asleep, className = "" }: Props) {
   if (!asleep) {
     return (
       <div className={className}>
-        <div role="img" aria-label={`Your ${name} is awake: the assistant is online`} title="The assistant is online">
+        <div role="img" aria-label={t("Your {pet} is awake: the assistant is online", { pet: name })}
+          title={t("The assistant is online")}
+        >
           <PetDrawing kind={kind} asleep={false} breathKey={0} />
         </div>
       </div>
@@ -78,8 +82,12 @@ export function Pet({ kind, asleep, className = "" }: Props) {
       <button
         type="button"
         aria-pressed={snoring}
-        aria-label={`Sleeping ${name}: the assistant is offline. Press to ${snoring ? "stop" : "hear"} the snoring.`}
-        title="Zzz… the assistant is offline"
+        aria-label={
+          snoring
+            ? t("Sleeping {pet}: the assistant is offline. Press to stop the snoring.", { pet: name })
+            : t("Sleeping {pet}: the assistant is offline. Press to hear the snoring.", { pet: name })
+        }
+        title={t("Zzz… the assistant is offline")}
         onPointerEnter={(e) => {
           if (e.pointerType === "touch") return;
           hovering.current = true;
@@ -110,7 +118,7 @@ export function Pet({ kind, asleep, className = "" }: Props) {
           ))}
         </span>
         <PetDrawing kind={kind} asleep breathKey={breath} />
-        <span className="block text-center text-xs text-slate-400 dark:text-slate-500">The assistant is offline</span>
+        <span className="block text-center text-xs text-slate-400 dark:text-slate-500">{t("The assistant is offline")}</span>
       </button>
     </div>
   );

@@ -118,3 +118,26 @@ export function browserLanguage(locales: readonly string[] = navigator.languages
   }
   return "English";
 }
+
+/** Folds case and accents, so "tieng viet" finds "Tiếng Việt". */
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+
+/**
+ * The listed languages matching a search by English name, native name or code.
+ * Names that start with the query come first, then names that only contain it.
+ */
+export function searchLanguages(query: string, languages: readonly Language[] = LANGUAGES): Language[] {
+  const q = fold(query);
+  if (!q) return [...languages];
+  const starts: Language[] = [];
+  const contains: Language[] = [];
+  for (const l of languages) {
+    const names = [fold(l.name), fold(l.native)];
+    if (l.code === q || names.some((n) => n.startsWith(q) || n.split(/[\s(]+/).some((w) => w.startsWith(q)))) {
+      starts.push(l);
+    } else if (names.some((n) => n.includes(q))) {
+      contains.push(l);
+    }
+  }
+  return [...starts, ...contains];
+}

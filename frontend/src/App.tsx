@@ -14,13 +14,14 @@ import { VoiceBar } from "./components/VoiceBar";
 import { useAgents } from "./hooks/useAgents";
 import { useChat } from "./hooks/useChat";
 import { useHealth } from "./hooks/useHealth";
-import { useLanguagePrefs } from "./hooks/useLanguage";
+import { useLanguagePrefs, useT } from "./hooks/useLanguage";
 import { useNotifications } from "./hooks/useNotifications";
 import { usePet } from "./hooks/usePet";
 import { useSchedule } from "./hooks/useSchedule";
 import { useVoice, useVoicePrefs } from "./hooks/useVoice";
 import { useWebSearch } from "./hooks/useWebSearch";
 import { api } from "./lib/api";
+import { t as translate } from "./lib/i18n";
 import { MAX_IMAGES } from "./lib/images";
 import { languageCode } from "./lib/languages";
 import { formatWhen, notifyDesktop, onNotificationOpen } from "./lib/notify";
@@ -45,6 +46,7 @@ interface Props {
 }
 
 export default function App({ auth, onSignedOut }: Props) {
+  const t = useT();
   const [automation, setAutomation] = useState<AutomationInfo | null>(null);
   const [pending, setPending] = useState<Action[]>([]);
   const [reminders, setReminders] = useState<CalendarEvent[]>([]);
@@ -95,7 +97,7 @@ export default function App({ auth, onSignedOut }: Props) {
 
   const onRemind = useCallback((event: CalendarEvent) => {
     setReminders((list) => [...list, event]);
-    notifyDesktop(`Coming up: ${event.title}`, formatWhen(event.start));
+    notifyDesktop(translate("Coming up: {title}", { title: event.title }), formatWhen(event.start));
   }, []);
 
   const [language, updateLanguage] = useLanguagePrefs();
@@ -178,7 +180,8 @@ export default function App({ auth, onSignedOut }: Props) {
   );
   const voice = useVoice(chat.activeId, voicePrefs, onVoiceMessage);
 
-  const title = chat.sessions.find((s) => s.id === chat.activeId)?.title ?? "New chat";
+  const sessionTitle = chat.sessions.find((s) => s.id === chat.activeId)?.title ?? "New chat";
+  const title = sessionTitle === "New chat" ? t("New chat") : sessionTitle;
   // The assistant can't answer: the chat service is unreachable, or its language model is down.
   const asleep = health.chat !== null && !health.chat.ok;
   const showVoice = voicePanel || voice.enabled;
@@ -195,19 +198,23 @@ export default function App({ auth, onSignedOut }: Props) {
         title: n.title,
         body: n.body,
         level: n.level,
-        ...(sessionId ? { actionLabel: "Open chat", onAction: () => chat.selectSession(sessionId) } : {}),
+        ...(sessionId ? { actionLabel: t("Open chat"), onAction: () => chat.selectSession(sessionId) } : {}),
       };
     }),
     ...pending
       .filter((a) => a.session_id !== chat.activeId && !dismissed.has(a.id))
       .map((a) => ({
         id: a.id,
-        title: `Review needed: ${KIND_LABELS[a.kind].title.toLowerCase()}`,
+        title: t("Review needed: {task}", { task: t(KIND_LABELS[a.kind].title).toLowerCase() }),
         body: a.instruction,
-        actionLabel: "Review",
+        actionLabel: t("Review"),
         onAction: () => chat.selectSession(a.session_id),
       })),
-    ...reminders.map((e) => ({ id: `reminder-${e.id}`, title: `Coming up: ${e.title}`, body: formatWhen(e.start) })),
+    ...reminders.map((e) => ({
+      id: `reminder-${e.id}`,
+      title: t("Coming up: {title}", { title: e.title }),
+      body: formatWhen(e.start),
+    })),
   ];
   const dismissToast = (id: string) => {
     setDismissed((d) => new Set(d).add(id));
@@ -271,8 +278,8 @@ export default function App({ auth, onSignedOut }: Props) {
               <button
                 className={iconButton}
                 onClick={() => setRatesOpen(true)}
-                aria-label="Exchange rates and gold prices"
-                title="Exchange rates and gold prices"
+                aria-label={t("Exchange rates and gold prices")}
+                title={t("Exchange rates and gold prices")}
               >
                 <ChartIcon />
               </button>
@@ -286,8 +293,8 @@ export default function App({ auth, onSignedOut }: Props) {
               <button
                 className={`${iconButton} ${compact ? "" : "md:hidden"}`}
                 onClick={() => setSidebarOpen(true)}
-                aria-label="Conversations and settings"
-                title="Conversations and settings"
+                aria-label={t("Conversations and settings")}
+                title={t("Conversations and settings")}
               >
                 <UserIcon />
               </button>
@@ -295,8 +302,8 @@ export default function App({ auth, onSignedOut }: Props) {
                 <button
                   className={`${iconButton} hidden md:block`}
                   onClick={() => popOut(chat.activeId)}
-                  aria-label="Open in a small window"
-                  title="Open in a small window"
+                  aria-label={t("Open in a small window")}
+                  title={t("Open in a small window")}
                 >
                   <PopOutIcon />
                 </button>
@@ -305,8 +312,8 @@ export default function App({ auth, onSignedOut }: Props) {
                 onClick={toggleVoicePanel}
                 disabled={voice.enabled}
                 aria-pressed={showVoice}
-                aria-label="Voice controls"
-                title={voice.enabled ? "Voice is on" : showVoice ? "Hide voice controls" : "Show voice controls"}
+                aria-label={t("Voice controls")}
+                title={voice.enabled ? t("Voice is on") : showVoice ? t("Hide voice controls") : t("Show voice controls")}
                 className={`mx-0.5 flex h-7 w-7 items-center justify-center rounded-full pointer-coarse:h-9 pointer-coarse:w-9 ${
                   showVoice
                     ? "bg-sky-400 text-white hover:bg-sky-500"
@@ -316,7 +323,7 @@ export default function App({ auth, onSignedOut }: Props) {
                 <WaveIcon width={15} height={15} />
               </button>
               {compact && (
-                <button className={iconButton} onClick={() => window.close()} aria-label="Close window" title="Close">
+                <button className={iconButton} onClick={() => window.close()} aria-label={t("Close window")} title={t("Close")}>
                   <XIcon width={16} height={16} />
                 </button>
               )}
@@ -327,8 +334,8 @@ export default function App({ auth, onSignedOut }: Props) {
             <button
               onClick={chat.newSession}
               disabled={chat.messages.length === 0 && chat.actions.length === 0}
-              aria-label="New chat"
-              title="New chat"
+              aria-label={t("New chat")}
+              title={t("New chat")}
               className="absolute right-3 top-1 z-10 rounded-lg p-1.5 pointer-coarse:p-2.5 text-sky-300 hover:bg-sky-50 hover:text-sky-500 disabled:invisible dark:hover:bg-slate-800"
             >
               <EraserIcon width={18} height={18} />
@@ -339,7 +346,7 @@ export default function App({ auth, onSignedOut }: Props) {
                 <p className="flex-1 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">
                   {chat.error}
                 </p>
-                <button onClick={() => chat.setError(null)} aria-label="Dismiss error" className="p-2 text-slate-500">
+                <button onClick={() => chat.setError(null)} aria-label={t("Dismiss error")} className="p-2 text-slate-500">
                   <XIcon width={16} height={16} />
                 </button>
               </div>
@@ -351,7 +358,7 @@ export default function App({ auth, onSignedOut }: Props) {
               automation={automation}
               onApprove={chat.approveAction}
               onReject={chat.rejectAction}
-              emptyHint="Type a message, dictate with the mic, or talk using the voice controls."
+              emptyHint={t("Type a message, dictate with the mic, or talk using the voice controls.")}
               translateTo={language.translateTo}
               onTranslateTo={(translateTo) => updateLanguage({ translateTo })}
               onAsk={chat.streaming ? undefined : (topic) => void chat.send(topic)}
@@ -390,12 +397,13 @@ export default function App({ auth, onSignedOut }: Props) {
             onStop={chat.stop}
             onError={chat.setError}
             dictationLanguage={language.reply ? languageCode(language.reply) : null}
+            replyLanguage={{ value: language.reply, onChange: (reply) => updateLanguage({ reply }) }}
             webSearch={webSearch}
             agents={agents}
             onPhotoLimit={(attempted) =>
               api
                 .reportPhotoLimit(attempted)
-                .catch(() => chat.setError(`You can attach up to ${MAX_IMAGES} pictures per message.`))
+                .catch(() => chat.setError(t("You can attach up to {count} pictures per message.", { count: MAX_IMAGES })))
             }
           />
         </main>

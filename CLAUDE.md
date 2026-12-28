@@ -59,4 +59,5 @@ Smoke tests against real models (not part of the test suite): `python -m scripts
 
 - Tests never need real models or the network: fake providers/engines are injected via each service's `create_app` factory. Follow that pattern rather than mocking module globals.
 - User-facing strings (error messages, notifications, README) use plain, non-technical language. Match the existing tone.
+- Interface text is translated (`frontend/src/lib/i18n.ts`): write it in English inside `t("…")` (components get `t` from `useT()`), `tk("…")` for texts kept in lists and translated where they show, or `rich("…", { name: <code/> })` for sentences with elements in them. Use `{placeholders}` rather than string concatenation. The English text is the key: add every new or changed text to each catalog in `src/lib/locales/` (`i18n.test.ts` lists what's missing). Languages without a catalog are translated by the model through `POST /api/translate/interface`.
 - Commit messages: short imperative summary lines in the style of `git log`. Don't add AI attribution trailers.

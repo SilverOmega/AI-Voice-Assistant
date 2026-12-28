@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useT } from "../hooks/useLanguage";
 import { api, CHAT_BASE, type ModelList } from "../lib/api";
 import { announceConfig, CONFIG_EVENT, modelLabel, PROVIDER_LABELS } from "../lib/models";
+import { rich } from "../lib/rich";
 import type { ChatConfig, ProviderName } from "../lib/types";
 import { ChipIcon } from "./icons";
 
@@ -21,6 +23,7 @@ const sameModel = (a: string, b: string) => a.replace(/:latest$/, "") === b.repl
  * and a switch to anything that turns out not to be ready goes back to the previous model.
  */
 export function ModelPicker({ disabled = false, onError }: Props) {
+  const t = useT();
   const [config, setConfig] = useState<ChatConfig | null>(null);
   const [open, setOpen] = useState(false);
   const [lists, setLists] = useState<Lists>({});
@@ -62,7 +65,7 @@ export function ModelPicker({ disabled = false, onError }: Props) {
       );
       setLists(Object.fromEntries(entries));
     } catch (err) {
-      onError(`Couldn't load the models: ${(err as Error).message}`);
+      onError(t("Couldn't load the models: {message}", { message: (err as Error).message }));
       setOpen(false);
     } finally {
       setLoading(false);
@@ -92,8 +95,11 @@ export function ModelPicker({ disabled = false, onError }: Props) {
         setConfig(restored);
         announceConfig(restored);
         onError(
-          `${label} isn't ready (${health.body.detail}), so the assistant is still using ` +
-            `${modelLabel(restored.provider, restored.model)}.`,
+          t("{model} isn't ready ({detail}), so the assistant is still using {previous}.", {
+            model: label,
+            detail: String(health.body.detail),
+            previous: modelLabel(restored.provider, restored.model),
+          }),
         );
         return;
       }
@@ -101,15 +107,15 @@ export function ModelPicker({ disabled = false, onError }: Props) {
       announceConfig(updated);
       setOpen(false);
     } catch (err) {
-      onError(`Couldn't switch to ${label}: ${(err as Error).message}`);
+      onError(t("Couldn't switch to {model}: {message}", { model: label, message: (err as Error).message }));
     } finally {
       setSwitching(null);
     }
   };
 
   const current = config
-    ? modelLabel(config.provider, config.model) + (config.provider === "claude_cli" ? " · plan" : "")
-    : "Model";
+    ? modelLabel(config.provider, config.model) + (config.provider === "claude_cli" ? ` · ${t("plan")}` : "")
+    : t("Model");
 
   return (
     <div ref={boxRef} className="relative" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
@@ -118,8 +124,12 @@ export function ModelPicker({ disabled = false, onError }: Props) {
         disabled={disabled || !config}
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label={`Language model: ${current}`}
-        title={disabled ? "Switch the model when the reply is done" : `Language model: ${current}. Click to change.`}
+        aria-label={t("Language model: {model}", { model: current })}
+        title={
+          disabled
+            ? t("Switch the model when the reply is done")
+            : t("Language model: {model}. Click to change.", { model: current })
+        }
         className="flex max-w-[11rem] items-center gap-1 rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-40 dark:hover:bg-slate-800 dark:hover:text-slate-300"
       >
         <ChipIcon className="shrink-0" />
@@ -128,13 +138,13 @@ export function ModelPicker({ disabled = false, onError }: Props) {
       {open && (
         <div
           role="menu"
-          aria-label="Choose a language model"
+          aria-label={t("Choose a language model")}
           className="absolute bottom-full right-0 z-10 mb-2 max-h-[min(26rem,65vh)] w-72 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg sm:left-0 sm:right-auto dark:border-slate-700 dark:bg-slate-800"
         >
           {loading && Object.keys(lists).length === 0 ? (
             <p className="flex items-center gap-2 px-3 py-2 text-sm text-slate-500">
               <span className="block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-              Loading models…
+              {t("Loading models…")}
             </p>
           ) : (
             (config?.available_providers ?? []).map((provider) => {
@@ -145,18 +155,16 @@ export function ModelPicker({ disabled = false, onError }: Props) {
               return (
                 <section key={provider} className="py-1">
                   <h3 className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                    {PROVIDER_LABELS[provider] ?? provider}
+                    {PROVIDER_LABELS[provider] ? t(PROVIDER_LABELS[provider]) : provider}
                   </h3>
                   {needsKey && <ClaudeKeyForm canAdd={list?.can_add_key ?? false} onAdded={load} />}
                   {notReady && <BridgeNotReady detail={list?.detail ?? ""} />}
                   {needsKey ? null : models.length === 0 ? (
                     <p className="px-3 py-1.5 text-xs text-slate-500">
                       {provider === "ollama" ? (
-                        <>
-                          No models found. Pull one with <code>ollama pull llama3.2</code>.
-                        </>
+                        rich("No models found. Pull one with {command}.", { command: <code>ollama pull llama3.2</code> })
                       ) : (
-                        "Not available."
+                        t("Not available.")
                       )}
                     </p>
                   ) : (
@@ -170,7 +178,7 @@ export function ModelPicker({ disabled = false, onError }: Props) {
                           role="menuitemradio"
                           aria-checked={active}
                           disabled={switching !== null || needsKey || notReady}
-                          title={needsKey ? "Add a Claude API key first" : notReady ? "Set up Claude Code first" : model}
+                          title={needsKey ? t("Add a Claude API key first") : notReady ? t("Set up Claude Code first") : model}
                           onClick={() => void choose(provider, model)}
                           className={`flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent dark:hover:bg-slate-700 ${
                             active ? "font-medium text-indigo-600 dark:text-indigo-300" : ""
@@ -198,8 +206,9 @@ export function ModelPicker({ disabled = false, onError }: Props) {
             })
           )}
           <p className="border-t border-slate-100 px-3 pb-1 pt-2 text-[11px] text-slate-500 dark:border-slate-700">
-            Applies to every chat on every device. Claude sends your messages to Anthropic; Ollama keeps them here.
-            Claude with your subscription uses your plan's limits.
+            {t(
+              "Applies to every chat on every device. Claude sends your messages to Anthropic; Ollama keeps them here. Claude with your subscription uses your plan's limits.",
+            )}
           </p>
         </div>
       )}
@@ -209,16 +218,18 @@ export function ModelPicker({ disabled = false, onError }: Props) {
 
 /** Claude with your subscription needs the bridge running and Claude Code signed in. */
 function BridgeNotReady({ detail }: { detail: string }) {
-  const text = detail ? detail[0].toUpperCase() + detail.slice(1) : "Claude Code isn't reachable";
+  const t = useT();
+  const text = detail ? detail[0].toUpperCase() + detail.slice(1) : t("Claude Code isn't reachable");
   return (
     <p className="mx-2 mb-1 rounded-lg bg-amber-50 px-2 py-1.5 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
-      {text}. Then open this menu again.
+      {text}. {t("Then open this menu again.")}
     </p>
   );
 }
 
 /** Claude has no API key yet: paste one here (only on the computer running the assistant). */
 function ClaudeKeyForm({ canAdd, onAdded }: { canAdd: boolean; onAdded: () => Promise<void> }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState("");
   const [saving, setSaving] = useState(false);
@@ -227,13 +238,13 @@ function ClaudeKeyForm({ canAdd, onAdded }: { canAdd: boolean; onAdded: () => Pr
   if (!open) {
     return (
       <p className="px-3 py-1 text-xs text-slate-500">
-        Only if you pay for the Claude API.{" "}
+        {t("Only if you pay for the Claude API.")}{" "}
         {canAdd ? (
           <button type="button" onClick={() => setOpen(true)} className="font-medium text-indigo-600 hover:underline dark:text-indigo-300">
-            Add an API key
+            {t("Add an API key")}
           </button>
         ) : (
-          "Add the key from the computer running the assistant."
+          t("Add the key from the computer running the assistant.")
         )}
       </p>
     );
@@ -257,11 +268,13 @@ function ClaudeKeyForm({ canAdd, onAdded }: { canAdd: boolean; onAdded: () => Pr
   return (
     <form onSubmit={submit} className="mx-2 mb-1 space-y-1.5 rounded-lg bg-amber-50 p-2 dark:bg-amber-500/10">
       <label htmlFor="claude-key" className="block text-xs text-amber-900 dark:text-amber-100">
-        Claude needs an API key. Create one at{" "}
-        <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer" className="underline">
-          console.anthropic.com
-        </a>{" "}
-        and paste it here.
+        {rich("Claude needs an API key. Create one at {site} and paste it here.", {
+          site: (
+            <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer" className="underline">
+              console.anthropic.com
+            </a>
+          ),
+        })}
       </label>
       <div className="flex gap-1.5">
         <input
@@ -279,12 +292,12 @@ function ClaudeKeyForm({ canAdd, onAdded }: { canAdd: boolean; onAdded: () => Pr
           disabled={saving || key.trim().length < 20}
           className="rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
         >
-          {saving ? "Checking…" : "Add"}
+          {saving ? t("Checking…") : t("Add")}
         </button>
       </div>
       {problem && <p role="alert" className="text-xs text-red-700 dark:text-red-300">{problem}</p>}
       <p className="text-[11px] text-amber-800/80 dark:text-amber-200/70">
-        It's checked with Anthropic, then kept on this computer. It's never shown again.
+        {t("It's checked with Anthropic, then kept on this computer. It's never shown again.")}
       </p>
     </form>
   );
@@ -299,22 +312,23 @@ function RemoveClaudeKey({
   onRemoved: () => Promise<void>;
   onError: (message: string) => void;
 }) {
+  const t = useT();
   const remove = async () => {
     try {
       await api.removeClaudeKey();
       await onRemoved();
     } catch (err) {
-      onError(`Couldn't remove the key: ${(err as Error).message}`);
+      onError(t("Couldn't remove the key: {message}", { message: (err as Error).message }));
     }
   };
   return (
     <button
       onClick={() => void remove()}
       disabled={inUse}
-      title={inUse ? "Switch to another model before removing the key" : undefined}
+      title={inUse ? t("Switch to another model before removing the key") : undefined}
       className="mx-3 mt-0.5 text-[11px] text-slate-500 underline-offset-2 hover:underline disabled:no-underline disabled:opacity-50"
     >
-      Remove the Claude key added here
+      {t("Remove the Claude key added here")}
     </button>
   );
 }

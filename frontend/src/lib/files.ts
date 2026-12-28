@@ -1,5 +1,7 @@
 /** Attaching documents: what can be read, and how to describe an attached file. */
 
+import { t, tk } from "./i18n";
+
 export const MAX_FILES = 5;
 export const MAX_FILE_MB = 20;
 
@@ -20,16 +22,16 @@ export const ATTACH_ACCEPT = ["image/*", ...DOCUMENT_EXTENSIONS].join(",");
 const KINDS: [RegExp, string][] = [
   [/\.pdf$/, "PDF"],
   [/\.(docx|odt)$/, "Word"],
-  [/\.(xlsx|ods|csv|tsv)$/, "Spreadsheet"],
-  [/\.(pptx|odp)$/, "Slides"],
-  [/\.(html?)$/, "Web page"],
+  [/\.(xlsx|ods|csv|tsv)$/, tk("Spreadsheet")],
+  [/\.(pptx|odp)$/, tk("Slides")],
+  [/\.(html?)$/, tk("Web page")],
   [/\.(md|markdown)$/, "Markdown"],
 ];
 
 /** "PDF", "Word", "Spreadsheet"…, from the file name. */
 export function fileKind(name: string): string {
   const lower = name.toLowerCase();
-  return KINDS.find(([pattern]) => pattern.test(lower))?.[1] ?? "Text";
+  return KINDS.find(([pattern]) => pattern.test(lower))?.[1] ?? tk("Text");
 }
 
 export function formatSize(bytes: number): string {
@@ -38,12 +40,18 @@ export function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** "PDF · 12 pages · 340 KB" */
+const COUNTS: Record<string, [one: string, many: string]> = {
+  Slides: [tk("{count} slide"), tk("{count} slides")],
+  Spreadsheet: [tk("{count} sheet"), tk("{count} sheets")],
+  other: [tk("{count} page"), tk("{count} pages")],
+};
+
+/** "PDF · 12 pages · 340 KB", in the app's language. */
 export function describeFile(file: { name: string; size: number; pages?: number | null }): string {
   const kind = fileKind(file.name);
-  const unit = kind === "Slides" ? "slide" : kind === "Spreadsheet" ? "sheet" : "page";
-  const pages = file.pages ? `${file.pages} ${unit}${file.pages === 1 ? "" : "s"}` : null;
-  return [kind, pages, formatSize(file.size)].filter(Boolean).join(" · ");
+  const [one, many] = COUNTS[kind] ?? COUNTS.other;
+  const pages = file.pages ? t(file.pages === 1 ? one : many, { count: file.pages }) : null;
+  return [t(kind), pages, formatSize(file.size)].filter(Boolean).join(" · ");
 }
 
 export function isImage(file: File): boolean {

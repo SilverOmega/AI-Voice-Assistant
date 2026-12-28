@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { HealthState } from "../hooks/useHealth";
+import { useT } from "../hooks/useLanguage";
 import { api } from "../lib/api";
 import { formatWhen } from "../lib/notify";
 import { PLAN_TEMPLATES, type PlanTemplate } from "../lib/plans";
@@ -33,6 +34,7 @@ interface Props {
 
 export function Sidebar(props: Props) {
   const { sessions, activeId, health, open, docked } = props;
+  const t = useT();
   return (
     <>
       {open && <div className={`fixed inset-0 z-20 bg-black/40 ${docked ? "md:hidden" : ""}`} onClick={props.onClose} />}
@@ -42,11 +44,11 @@ export function Sidebar(props: Props) {
         } ${docked ? "md:visible md:static md:z-auto md:max-w-none md:shrink-0 md:translate-x-0 md:shadow-none" : ""}`}
       >
         <div className="flex items-center justify-between px-4 py-4">
-          <h1 className="text-base font-semibold tracking-tight">Local Assistant</h1>
+          <h1 className="text-base font-semibold tracking-tight">{t("Local Assistant")}</h1>
           <button
             className={`-mr-1 rounded p-2 ${docked ? "md:hidden" : ""}`}
             onClick={props.onClose}
-            aria-label="Close sidebar"
+            aria-label={t("Close sidebar")}
           >
             <XIcon />
           </button>
@@ -56,7 +58,7 @@ export function Sidebar(props: Props) {
             onClick={props.onNew}
             className="flex w-full items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-white dark:border-slate-700 dark:hover:bg-slate-800"
           >
-            <PlusIcon width={16} height={16} /> New chat
+            <PlusIcon width={16} height={16} /> {t("New chat")}
           </button>
           <PlanMenu onPick={props.onPlan} busy={props.busy} />
           <button
@@ -68,12 +70,12 @@ export function Sidebar(props: Props) {
                 : "border-slate-300 hover:bg-white dark:border-slate-700 dark:hover:bg-slate-800"
             }`}
           >
-            <PuzzleIcon width={16} height={16} /> Plugins
+            <PuzzleIcon width={16} height={16} /> {t("Plugins")}
           </button>
         </div>
-        <nav className="mt-3 flex-1 space-y-0.5 overflow-y-auto px-2 pb-4" aria-label="Conversations">
+        <nav className="mt-3 flex-1 space-y-0.5 overflow-y-auto px-2 pb-4" aria-label={t("Conversations")}>
           {sessions.length === 0 && (
-            <p className="px-3 py-2 text-sm text-slate-500">No conversations yet.</p>
+            <p className="px-3 py-2 text-sm text-slate-500">{t("No conversations yet.")}</p>
           )}
           {sessions.map((s) => (
             <SessionRow
@@ -82,7 +84,7 @@ export function Sidebar(props: Props) {
               active={s.id === activeId}
               needsReview={props.needsReview.has(s.id)}
               onSelect={() => props.onSelect(s.id)}
-              onRename={(t) => props.onRename(s.id, t)}
+              onRename={(title) => props.onRename(s.id, title)}
               onDelete={() => props.onDelete(s.id)}
             />
           ))}
@@ -90,15 +92,15 @@ export function Sidebar(props: Props) {
         {props.events.length > 0 && <Upcoming events={props.events} onDelete={props.onDeleteEvent} />}
         <div className="border-t border-slate-200 p-3 dark:border-slate-800">
           <div className="mb-2 space-y-1">
-            <StatusDot label="Chat" status={health.chat} />
-            <StatusDot label="Voice" status={health.voice} />
-            <StatusDot label="Wake word" status={health.wakeword} />
+            <StatusDot label={t("Chat")} status={health.chat} />
+            <StatusDot label={t("Voice")} status={health.voice} />
+            <StatusDot label={t("Wake word")} status={health.wakeword} />
           </div>
           <button
             onClick={props.onSettings}
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-slate-200 dark:hover:bg-slate-800"
           >
-            <GearIcon width={16} height={16} /> Settings
+            <GearIcon width={16} height={16} /> {t("Settings")}
           </button>
         </div>
       </aside>
@@ -108,6 +110,7 @@ export function Sidebar(props: Props) {
 
 function PlanMenu({ onPick, busy }: { onPick: (plan: PlanTemplate) => void; busy: boolean }) {
   const [open, setOpen] = useState(false);
+  const t = useT();
   return (
     <div className="mt-2" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
       <button
@@ -116,13 +119,13 @@ function PlanMenu({ onPick, busy }: { onPick: (plan: PlanTemplate) => void; busy
         aria-controls="plan-suggestions"
         className="flex w-full items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-white dark:border-slate-700 dark:hover:bg-slate-800"
       >
-        <PlusIcon width={16} height={16} /> Plan
+        <PlusIcon width={16} height={16} /> {t("Plan")}
         <ChevronDownIcon width={14} height={14} className={`ml-auto text-slate-500 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <ul
           id="plan-suggestions"
-          aria-label="Plan suggestions"
+          aria-label={t("Plan suggestions")}
           className="mt-1 space-y-0.5 rounded-lg border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-700 dark:bg-slate-800"
         >
           {PLAN_TEMPLATES.map((plan) => (
@@ -133,11 +136,11 @@ function PlanMenu({ onPick, busy }: { onPick: (plan: PlanTemplate) => void; busy
                   onPick(plan);
                 }}
                 disabled={busy}
-                title={busy ? "Wait for the current reply to finish, or stop it" : undefined}
+                title={busy ? t("Wait for the current reply to finish, or stop it") : undefined}
                 className="w-full rounded-md px-2.5 py-1.5 text-left hover:bg-slate-100 disabled:opacity-50 disabled:hover:bg-transparent dark:hover:bg-slate-700"
               >
-                <span className="block text-sm">{plan.title}</span>
-                <span className="block text-xs text-slate-500 dark:text-slate-400">{plan.description}</span>
+                <span className="block text-sm">{t(plan.title)}</span>
+                <span className="block text-xs text-slate-500 dark:text-slate-400">{t(plan.description)}</span>
               </button>
             </li>
           ))}
@@ -148,9 +151,10 @@ function PlanMenu({ onPick, busy }: { onPick: (plan: PlanTemplate) => void; busy
 }
 
 function Upcoming({ events, onDelete }: { events: CalendarEvent[]; onDelete: (id: string) => Promise<void> }) {
+  const t = useT();
   return (
-    <section className="border-t border-slate-200 px-2 py-2 dark:border-slate-800" aria-label="Upcoming events">
-      <h2 className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Upcoming</h2>
+    <section className="border-t border-slate-200 px-2 py-2 dark:border-slate-800" aria-label={t("Upcoming events")}>
+      <h2 className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("Upcoming")}</h2>
       <ul className="max-h-40 space-y-0.5 overflow-y-auto">
         {events.slice(0, 6).map((e) => (
           <li key={e.id} className="group flex items-center rounded-lg px-3 py-1 text-sm hover:bg-slate-200/70 dark:hover:bg-slate-800">
@@ -162,17 +166,17 @@ function Upcoming({ events, onDelete }: { events: CalendarEvent[]; onDelete: (id
               <a
                 href={api.chatUrl(`/api/events/${e.id}/ics`)}
                 className="rounded p-1 pointer-coarse:p-2 text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                aria-label={`Add “${e.title}” to your calendar app`}
-                title="Add to calendar app (.ics)"
+                aria-label={t("Add “{title}” to your calendar app", { title: e.title })}
+                title={t("Add to calendar app (.ics)")}
               >
                 <DownloadIcon width={14} height={14} />
               </a>
               <button
                 className="rounded p-1 pointer-coarse:p-2 text-slate-500 hover:text-red-600"
                 onClick={() => {
-                  if (confirm(`Remove “${e.title}” from your schedule?`)) void onDelete(e.id);
+                  if (confirm(t("Remove “{title}” from your schedule?", { title: e.title }))) void onDelete(e.id);
                 }}
-                aria-label={`Remove “${e.title}”`}
+                aria-label={t("Remove “{title}”", { title: e.title })}
               >
                 <TrashIcon width={14} height={14} />
               </button>
@@ -185,12 +189,13 @@ function Upcoming({ events, onDelete }: { events: CalendarEvent[]; onDelete: (id
 }
 
 function StatusDot({ label, status }: { label: string; status: { ok: boolean; detail: string } | null }) {
+  const t = useT();
   const color = status === null ? "bg-slate-400" : status.ok ? "bg-emerald-500" : "bg-amber-500";
   return (
     <div className="flex items-center gap-2 px-3 text-xs text-slate-600 dark:text-slate-400" title={status?.detail}>
       <span className={`h-2 w-2 shrink-0 rounded-full ${color}`} />
       <span className="shrink-0">{label}</span>
-      <span className="truncate opacity-70">{status?.detail ?? "checking…"}</span>
+      <span className="truncate opacity-70">{status?.detail ?? t("checking…")}</span>
     </div>
   );
 }
@@ -203,6 +208,7 @@ function SessionRow(props: {
   onRename: (title: string) => Promise<void>;
   onDelete: () => Promise<void>;
 }) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(props.session.title);
 
@@ -239,9 +245,9 @@ function SessionRow(props: {
       }`}
     >
       <button onClick={props.onSelect} className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left">
-        <span className="truncate">{props.session.title}</span>
+        <span className="truncate">{props.session.title === "New chat" ? t("New chat") : props.session.title}</span>
         {props.needsReview && (
-          <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" title="A task is waiting for your review" />
+          <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" title={t("A task is waiting for your review")} />
         )}
       </button>
       <div className="flex shrink-0 pr-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
@@ -251,16 +257,16 @@ function SessionRow(props: {
             setTitle(props.session.title);
             setEditing(true);
           }}
-          aria-label="Rename conversation"
+          aria-label={t("Rename conversation")}
         >
           <PencilIcon width={14} height={14} />
         </button>
         <button
           className="rounded p-1 pointer-coarse:p-2 text-slate-500 hover:text-red-600"
           onClick={() => {
-            if (confirm(`Delete “${props.session.title}”?`)) void props.onDelete();
+            if (confirm(t("Delete “{title}”?", { title: props.session.title }))) void props.onDelete();
           }}
-          aria-label="Delete conversation"
+          aria-label={t("Delete conversation")}
         >
           <TrashIcon width={14} height={14} />
         </button>
