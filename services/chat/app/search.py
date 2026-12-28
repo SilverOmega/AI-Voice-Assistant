@@ -154,9 +154,15 @@ def clean_topics(raw: list, query: str, limit: int = MAX_RELATED) -> list[str]:
 # ---- engines ---------------------------------------------------------------------------
 
 
+# How long the chat service waits for an answer. SearXNG is asked to stop waiting for its own
+# engines well before that (SEARXNG_TIME_LIMIT), so a slow engine costs results, not the search.
+CLIENT_TIMEOUT = 10.0
+SEARXNG_TIME_LIMIT = 5.0
+
+
 def _client() -> httpx.AsyncClient:
     return httpx.AsyncClient(
-        timeout=httpx.Timeout(10.0, connect=3.0),
+        timeout=httpx.Timeout(CLIENT_TIMEOUT, connect=3.0),
         headers={"User-Agent": "voice-assistant/1.0", "Accept": "application/json"},
         follow_redirects=False,
     )
@@ -175,8 +181,10 @@ class SearxngSearch:
         try:
             resp = await self._client.get(
                 f"{self.base_url}/search",
-                params={"q": query, "format": "json", "safesearch": 1},
+                params={"q": query, "format": "json", "safesearch": 1, "timeout_limit": SEARXNG_TIME_LIMIT},
             )
+        except httpx.TimeoutException as exc:
+            raise SearchError("The search engine took too long to answer. Try again in a moment.") from exc
         except httpx.HTTPError as exc:
             raise SearchError(f"Couldn't reach the search engine (SearXNG at {self.base_url}).") from exc
         if resp.status_code == 403:
@@ -218,6 +226,8 @@ class BraveSearch:
                 params={"q": query, "count": count, "safesearch": "moderate"},
                 headers={"X-Subscription-Token": self.api_key},
             )
+        except httpx.TimeoutException as exc:
+            raise SearchError("Brave Search took too long to answer. Try again in a moment.") from exc
         except httpx.HTTPError as exc:
             raise SearchError("Couldn't reach Brave Search.") from exc
         if resp.status_code in (401, 403):
